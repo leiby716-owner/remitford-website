@@ -131,3 +131,39 @@ const main=document.querySelector('main');if(main&&!document.querySelector('[dat
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",enhanceCatalog,{once:true});else enhanceCatalog();
 })();
+
+
+/* Company-wide core offering: outsourced collection operations for business clients. */
+(()=>{
+ "use strict";
+ function showTakeover(){
+  const page=location.pathname.split("/").pop()||"index.html";
+  const excluded=/^(privacy|terms|disclosures|compliance|accessibility|customer-help|customer-faq|payment-assistance|payment-plans|payment-methods|payment-history|balance-questions|disputes|communication-preferences|consumer|catalog|outsourced-collections|collection-story|business-application|contact|language|yiddish|website-search)\.html$/i;
+  const businessTopics=/^(about|services|industries|commercial|receivables|business-tools|company-overview|onboarding|collection-process|retail|wholesale|construction|events|education|professional|small-business|hospitality|food-distributors|restaurants|manufacturing|transportation|property-services|vendor-collections|commercial-disputes|invoice-recovery|overdue-accounts|cash-flow-guide|trade-credit|recordkeeping|referral-readiness|portfolio-review|recurring-invoices|service-invoices|aged-receivables|credit-control|account-preparation|account-reconciliation|business-faq|client-faq|client-support|client-access|resources|faq|consultation|business-inquiries|accounting-services|enterprise-accounts|credit-control|equipment-rental|building-supplies|wedding-venues|party-planners|cleaning-companies|printing|automotive-services|electrical-contractors|plumbing-hvac|security-services|childcare|dental-offices|healthcare-offices|law-firms|technology|information-security|site-directory|business-standards|our-values|how-it-works)\.html$/i;
+  if(page==="index.html"||page===""||excluded.test(page))return;
+  const main=document.querySelector("main");if(!main||main.querySelector("[data-rf-takeover]"))return;
+  if(!businessTopics.test(page))return;
+  const section=document.createElement("section");
+  section.className="section rf-outsourced-intro";
+  section.dataset.rfTakeover="1";
+  section.innerHTML='<div class="wrap"><div class="eyebrow">Remitford\u2019s primary service</div><h2>We take over your collections. You focus on your business.</h2><p>Remitford manages the agreed day-to-day collection work for accepted accounts, including authorized calls, follow-ups, account activity and reporting. You can discuss handing over an existing collection workload or arranging ongoing referrals for future eligible accounts. Your staff no longer needs to chase payments on the accounts assigned to us.</p><div class="actions"><a class="btn" href="./outsourced-collections.html">See How Collection Takeover Works</a><a class="btn outline" href="./business-application.html">Discuss Transferring Collections</a></div><p class="notice">Services and authority depend on eligibility, applicable law and your written agreement. Outsourcing collection work does not transfer ownership of the receivables.</p></div>';
+  const hero=main.querySelector("section.hero");
+  if(hero)hero.insertAdjacentElement("afterend",section);else main.prepend(section);
+ }
+ function globalLinks(){
+  const nav=document.querySelector("nav.nav");
+  if(nav&&!nav.querySelector('a[href$="outsourced-collections.html"]')){
+   const a=document.createElement("a");a.href="./outsourced-collections.html";a.textContent="Collection Takeover";
+   const anchor=nav.querySelector('a[href$="services.html"]');
+   if(anchor)anchor.insertAdjacentElement("afterend",a);else nav.append(a);
+  }
+  const footer=document.querySelector("footer");
+  if(footer&&!footer.querySelector('a[href$="outsourced-collections.html"]')){
+   const a=document.createElement("a");a.href="./outsourced-collections.html";a.textContent="Outsource Your Collections";
+   const host=footer.querySelector(".footgrid>div:last-child")||footer.querySelector(".wrap")||footer;
+   const p=document.createElement("p");p.append(a);host.append(p);
+  }
+ }
+ function init(){showTakeover();globalLinks();}
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
