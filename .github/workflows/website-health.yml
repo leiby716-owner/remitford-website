@@ -21,3 +21,14 @@ jobs:
           curl --fail --silent --show-error --location --max-time 30 https://remitford.com/ -o /tmp/remitford.html
           grep -qi 'Remitford' /tmp/remitford.html
           curl --fail --silent --show-error --location --max-time 30 https://remitford.com/sitemap.xml -o /tmp/remitford-sitemap.xml
+      - name: Check important public pages
+        if: always()
+        run: |
+          for path in catalog.html services.html about.html industries.html business-application.html outsourced-collections.html contact.html; do
+            status=$(curl --silent --location --max-time 20 -o /dev/null -w "%{http_code}" "https://remitford.com/$path" || true)
+            if [ "$status" != "200" ]; then
+              echo "::warning title=Live page status::/$path returned HTTP $status. Check GitHub Pages publishing and domain routing."
+            else
+              echo "OK /$path ($status)"
+            fi
+          done
