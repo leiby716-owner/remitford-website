@@ -131,3 +131,11 @@ header .head-actions{display:flex;gap:12px;flex-wrap:wrap}
 @media(max-width:1050px){.rf-service-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}header .nav{gap:12px;overflow-wrap:anywhere}header .nav>a,header .nav summary{font-size:13px}}
 @media(max-width:650px){.wrap{padding-inline:18px}.rf-service-choice-grid{grid-template-columns:1fr}.rf-service-choice{padding:23px}.head{flex-wrap:wrap}.head .logo{max-width:min(100%,370px)!important}.head-actions .btn{min-height:42px}header .nav{max-width:100%;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;gap:16px;padding:12px 3px}header .nav>a,header .nav summary{flex:0 0 auto;font-size:13px!important}.rf-service-choices .actions{display:flex;flex-wrap:wrap}.rf-service-choices .actions>a{flex:1 1 200px;text-align:center}}
 @media(prefers-reduced-motion:reduce){.rf-service-choice{transition:none}.rf-service-choice:hover{transform:none}}
+
+/* Reduce repeated promotional banner height on internal business pages */
+.rf-outsourced-intro{padding-block:26px!important;background:#eff5fb!important;border-block:1px solid #d9e5f0}
+.rf-outsourced-intro h2{font-size:clamp(22px,2.3vw,30px)!important;line-height:1.2;margin:9px 0 12px}
+.rf-outsourced-intro p{max-width:980px;margin-block:8px 12px;color:#405c75}
+.rf-outsourced-intro .actions{margin-block:15px 10px;gap:10px}
+.rf-outsourced-intro .actions .btn{padding:10px 16px;font-size:13px}
+.rf-outsourced-intro .notice{font-size:12px;padding:8px 11px;margin-top:8px}
