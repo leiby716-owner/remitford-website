@@ -46,3 +46,6 @@ const main=document.querySelector('main');if(main&&!document.querySelector('[dat
 
 /* Optional approved local photo bundle; loaded after all legacy branding handlers. */
 (()=>{function loadPhotos(){const s=document.createElement('script');s.src='./remitford-photos.js?v=20261202-3';s.async=true;document.head.append(s)}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',loadPhotos);else loadPhotos()})();
+
+/* Shared website enhancements */
+(()=>{if(document.querySelector('script[src*="website-enhancements.js"]'))return;const s=document.createElement("script");s.src="./website-enhancements.js?v=2";s.defer=true;document.head.append(s)})();
