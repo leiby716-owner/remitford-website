@@ -1,0 +1,23 @@
+name: Website health
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '23 13 * * *'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate links, scripts and sitemap
+        run: python3 scripts/check-website.py
+      - name: Check live HTTPS
+        if: always()
+        run: |
+          curl --fail --silent --show-error --location --max-time 30 https://remitford.com/ -o /tmp/remitford.html
+          grep -qi 'Remitford' /tmp/remitford.html
+          curl --fail --silent --show-error --location --max-time 30 https://remitford.com/sitemap.xml -o /tmp/remitford-sitemap.xml
