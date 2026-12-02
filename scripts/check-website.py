@@ -30,6 +30,33 @@ tree=ET.parse(root/"sitemap.xml")
 for loc in tree.findall(".//{*}loc"):
     path=unquote(urlsplit(loc.text).path).lstrip("/") or "index.html"
     if not (root/path).exists(): errors.append("Sitemap missing: "+path)
-print(f"Checked {len(pages)} HTML pages, JavaScript syntax and sitemap.")
+
+# Regression checks for the business model and the most important conversion pages.
+homepage=(root/"index.html").read_text(encoding="utf-8")
+catalog=(root/"catalog.html").read_text(encoding="utf-8")
+application=(root/"business-application.html").read_text(encoding="utf-8")
+shared=(root/"cookie-consent.js").read_text(encoding="utf-8")
+for phrase in ("Complete collection takeover", "Overdue balances", "Just a few"):
+    if phrase.casefold() not in homepage.casefold(): errors.append("Homepage missing service category: "+phrase)
+for phrase in ("Take over all our collections", "Collect a few overdue invoices", "Collect one unpaid account"):
+    if phrase not in application: errors.append("Business application missing choice: "+phrase)
+if '<form class="inquiry"' not in application or 'method="POST"' not in application:
+    errors.append("Business application POST form missing")
+if "remitford-logo%20(1).jpg" not in homepage or "remitford-logo%20(1).jpg" not in catalog:
+    errors.append("Official brand logo missing from a key page")
+if len(__import__("re").findall(r'<article class="cat-card"', catalog)) != 12:
+    errors.append("Catalog must contain 12 industry cards")
+if len(__import__("re").findall(r'<article class="cat-service"', catalog)) != 6:
+    errors.append("Catalog must contain 6 service cards")
+for card in __import__("re").findall(r'<article class="cat-card"[\s\S]*?</article>', catalog):
+    if '<img ' not in card or 'alt=' not in card:
+        errors.append("Catalog card has no accessible photograph")
+for card in __import__("re").findall(r'<article class="cat-service"[\s\S]*?</article>', catalog):
+    if '<img ' not in card or 'alt=' not in card:
+        errors.append("Service card has no accessible photograph")
+if "remitford-photos.js" not in shared: errors.append("Approved photo loader missing")
+if not (root/"404.html").exists(): errors.append("Branded not-found page missing")
+
+print(f"Checked {len(pages)} HTML pages, JavaScript syntax, catalog cards, application options and sitemap.")
 for e in sorted(set(errors)): print(e)
 sys.exit(bool(errors))
