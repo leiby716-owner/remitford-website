@@ -95,3 +95,39 @@ const main=document.querySelector('main');if(main&&!document.querySelector('[dat
 
 /* Shared website enhancements */
 (()=>{if(document.querySelector('script[src*="website-enhancements.js"]'))return;const s=document.createElement("script");s.src="./website-enhancements.js?v=5";s.defer=true;document.head.append(s)})();
+
+
+/* Remitford catalog access: shared internal navigation, footer and relevant content. */
+(()=>{
+ "use strict";
+ function enhanceCatalog(){
+  const page=location.pathname.split("/").pop()||"index.html";
+  const url="./catalog.html";
+  const current=page==="catalog.html";
+  const navs=[...document.querySelectorAll("nav")].filter(n=>n.querySelector('a[href*="services.html"],a[href*="industries.html"]'));
+  navs.forEach(nav=>{
+   if(nav.querySelector('a[href$="catalog.html"]'))return;
+   const anchor=nav.querySelector('a[href$="industries.html"]')||nav.querySelector('a[href$="services.html"]');
+   if(!anchor)return;
+   const a=document.createElement("a");a.href=url;a.textContent="Catalog";a.dataset.rfCatalog="navigation";
+   if(current)a.setAttribute("aria-current","page");
+   anchor.insertAdjacentElement("afterend",a);
+  });
+  const footer=document.querySelector("footer");
+  if(footer&&!footer.querySelector('a[href$="catalog.html"]')){
+   const host=footer.querySelector(".footgrid")||footer.querySelector(".cat-wrap")||footer.querySelector(".wrap")||footer;
+   const link=document.createElement("a");link.href=url;link.textContent="Services & Industries Catalog";link.dataset.rfCatalog="footer";
+   if(host.classList.contains("footgrid")){
+    const last=host.lastElementChild||host;last.append(link);
+   }else{const p=document.createElement("p");p.append(link);host.append(p)}
+  }
+  const main=document.querySelector("main");
+  const targetPages=new Set(["services.html","industries.html","about.html","resources.html","commercial.html","consumer.html","wholesale.html","retail.html","construction.html","events.html","professional.html","education.html","collection-process.html","company-overview.html","site-directory.html"]);
+  if(main&&targetPages.has(page)&&!main.querySelector("[data-rf-catalog-feature]")){
+   const section=document.createElement("section");section.dataset.rfCatalogFeature="1";section.className="section alt";
+   section.innerHTML='<div class="wrap"><div class="eyebrow">Explore Remitford</div><h2>Find the right collection solution for your industry.</h2><p>Explore our organized catalog of business industries, account preparation guidance and collection services.</p><div class="actions"><a class="btn" href="./catalog.html">Browse Services & Industries Catalog</a><a class="btn outline" href="./business-application.html">Request Collection Services</a></div></div>';
+   main.append(section);
+  }
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",enhanceCatalog,{once:true});else enhanceCatalog();
+})();
