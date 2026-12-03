@@ -2,7 +2,7 @@ from pathlib import Path
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, unquote
 import xml.etree.ElementTree as ET
-import subprocess, sys
+import subprocess, sys, re
 root=Path(__file__).resolve().parent.parent
 errors=[]
 class Page(HTMLParser):
@@ -11,6 +11,9 @@ class Page(HTMLParser):
     def handle_starttag(self,tag,attrs):
         a=dict(attrs)
         if tag=="title": self.title=True
+        if tag=="img" and not a.get("alt") and "alt" not in a: errors.append(f"{self.path.name}: image missing alt attribute")
+        if tag=="form" and "inquiry" in a.get("class","").split():
+            if a.get("method","").upper()!="POST" or not a.get("action","").startswith("https://script.google.com/"): errors.append(f"{self.path.name}: inquiry form endpoint or method invalid")
         for key in ("href","src"):
             value=a.get(key)
             if not value: continue
