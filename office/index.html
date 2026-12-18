@@ -4,7 +4,46 @@
 <body><header><h1>REMITFORD <small style="font-size:12px;font-weight:normal">OFFICE</small></h1><button id="logout" class="hidden">Sign out</button></header><main>
 <section id="login" class="card" style="max-width:440px;margin:60px auto"><h2>Secure employee login</h2><p class="muted">Authorized Remitford staff only.</p><form id="loginForm"><label>Email</label><input type="email" id="email" autocomplete="username" required><label>Password</label><input type="password" id="password" autocomplete="current-password" required><button type="submit">Sign in</button></form><p id="loginError" class="error" role="alert"></p><p id="connectionStatus" class="muted" role="status">Checking secure connection…</p><button type="button" class="ghost" id="checkConnection">Test connection</button></section>
 <section id="app" class="hidden"><div class="card"><div class="toolbar"><div><h2 id="welcome">Remitford Office</h2><p class="muted" id="access"></p></div><nav><button data-page="dashboard">Dashboard</button><button data-page="customers">Customers</button><button data-page="invoices">Invoices</button><button data-page="payments">Payments</button><button data-page="actions">Follow-ups</button></nav></div></div><div id="page"></div></section></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script>
+<script>
+/* First-party API client: avoids external JavaScript CDN dependency. */
+window.supabase={createClient(base,key){
+const storageKey='remitford_office_auth_v2';let session=null;
+try{session=JSON.parse(localStorage.getItem(storageKey)||'null')}catch(_){}
+const store=()=>{try{session?localStorage.setItem(storageKey,JSON.stringify(session)):localStorage.removeItem(storageKey)}catch(_){}};
+async function request(path,{method='GET',body,token,headers={}}={}){
+ const response=await fetch(base+path,{method,headers:{'apikey':key,'Content-Type':'application/json',...(token?{'Authorization':'Bearer '+token}:{}),...headers},...(body?{body:JSON.stringify(body)}:{})});
+ let data=null;try{data=await response.json()}catch(_){}
+ if(!response.ok){const err=new Error(data?.msg||data?.error_description||data?.message||data?.error||('HTTP '+response.status));err.status=response.status;throw err}
+ return data;
+}
+async function renew(){
+ if(!session?.refresh_token)return false;
+ try{const s=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:session.refresh_token}});session=s;store();return true}catch(_){session=null;store();return false}
+}
+async function token(){
+ if(!session?.access_token)return null;
+ if(session.expires_at&&Date.now()/1000>session.expires_at-45){if(!await renew())return null}
+ return session.access_token;
+}
+function from(table){
+ let filter=null;
+ const query={
+  select(cols='*'){this.columns=cols;return this},
+  eq(field,value){filter=[field,value];return this},
+  async maybeSingle(){let r=await this.execute();return {data:r.data?.[0]||null,error:r.error}},
+  async execute(){try{const t=await token();if(!t)throw Error('Not signed in');let path='/rest/v1/'+encodeURIComponent(table)+'?select='+encodeURIComponent(this.columns||'*');if(filter)path+='&'+encodeURIComponent(filter[0])+'=eq.'+encodeURIComponent(filter[1]);let data=await request(path,{token:t});return {data,error:null}}catch(error){return {data:null,error}}},
+  async insert(values){try{const t=await token();if(!t)throw Error('Not signed in');const data=await request('/rest/v1/'+encodeURIComponent(table),{method:'POST',token:t,body:values,headers:{Prefer:'return=minimal'}});return {data,error:null}}catch(error){return {data:null,error}}}
+ };
+ query.then=(resolve,reject)=>query.execute().then(resolve,reject);
+ return query;
+}
+return {from,auth:{
+ async signInWithPassword({email,password}){try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});session=data;session.expires_at=Math.floor(Date.now()/1000)+Number(data.expires_in||3600);store();return {data:{session},error:null}}catch(error){return {data:{session:null},error}}},
+ async getUser(){try{const t=await token();if(!t)return {data:{user:null},error:null};const user=await request('/auth/v1/user',{token:t});return {data:{user},error:null}}catch(error){return {data:{user:null},error}}},
+ async signOut(){try{const t=await token();if(t)await request('/auth/v1/logout',{method:'POST',token:t})}catch(_){}session=null;store();return {error:null}}
+}};
+}};
+</script><script>
 if(!window.supabase){document.getElementById('loginError').textContent='Login library could not load. Check browser extensions or network filtering and refresh.';throw Error('Supabase JS unavailable')}\nconst db=window.supabase.createClient('https://zitfopzligtwvzvljozb.supabase.co','sb_publishable_3Y9FqriNx5qPdZpwyf6T9w_4XbyC6yW');
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let staff=null,stores=[],access=[],customers=[],invoices=[],payments=[],actions=[],page='dashboard';
