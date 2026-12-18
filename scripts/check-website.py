@@ -39,9 +39,9 @@ homepage=(root/"index.html").read_text(encoding="utf-8")
 catalog=(root/"catalog.html").read_text(encoding="utf-8")
 application=(root/"business-application.html").read_text(encoding="utf-8")
 shared=(root/"cookie-consent.js").read_text(encoding="utf-8")
-for phrase in ("Complete collection takeover", "Overdue balances", "Just a few"):
+for phrase in ("Full accounts receivable management", "Overdue balances", "Just a few"):
     if phrase.casefold() not in homepage.casefold(): errors.append("Homepage missing service category: "+phrase)
-for phrase in ("Take over all our collections", "Collect a few overdue invoices", "Collect one unpaid account"):
+for phrase in ("Manage all our accounts receivable", "Collections on a few overdue invoices", "Collections on one unpaid invoice"):
     if phrase not in application: errors.append("Business application missing choice: "+phrase)
 if '<form class="inquiry"' not in application or 'method="POST"' not in application:
     errors.append("Business application POST form missing")
