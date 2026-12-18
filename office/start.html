@@ -59,8 +59,8 @@ let staff=null,stores=[],access=[],customers=[],invoices=[],payments=[],actions=
 const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(n)||0);
 let pendingMfaFactor=null;
 async function ensureMfa(){
- const factors=await db.auth.mfaRequest('factors');const verified=(factors.totp||[]).filter(f=>f.status==='verified');
  const user=await db.auth.getUser();if(user.error||!user.data.user)throw Error('Sign in required');
+ const verified=(user.data.user.factors||[]).filter(f=>f.factor_type==='totp'&&f.status==='verified');
  const t=JSON.parse(localStorage.getItem('remitford_office_auth_v2')||'null')?.access_token;
  let aal='aal1';try{if(t){const p=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');aal=JSON.parse(atob(p)).aal||'aal1'}}catch(_){}
  if(aal==='aal2'){$('mfaGate').classList.add('hidden');return true}
