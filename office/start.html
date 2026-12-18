@@ -66,7 +66,10 @@ async function ensureMfa(){
  if(aal==='aal2'){$('mfaGate').classList.add('hidden');return true}
  $('login').classList.add('hidden');$('app').classList.add('hidden');$('mfaGate').classList.remove('hidden');$('mfaError').textContent='';
  if(verified.length){pendingMfaFactor=verified[0].id;$('mfaInstructions').textContent='Enter the six-digit code from your authenticator app.';$('mfaSetup').classList.add('hidden')}
- else {const enrolled=await db.auth.mfaRequest('factors','POST',{factor_type:'totp',friendly_name:'Remitford Office'});pendingMfaFactor=enrolled.id;$('mfaInstructions').textContent='First-time setup: add Remitford Office to your authenticator app, then enter its code.';$('mfaSetup').classList.remove('hidden');$('mfaQr').innerHTML=enrolled.totp?.qr_code?'<img alt="Authenticator QR code" style="width:220px;max-width:100%" src="'+enrolled.totp.qr_code+'">':'';$('mfaSecret').textContent='Manual setup key: '+(enrolled.totp?.secret||'')}
+ else {
+ const oldUnverified=(user.data.user.factors||[]).filter(f=>f.factor_type==='totp'&&f.status!=='verified');
+ for(const f of oldUnverified){await db.auth.mfaRequest('factors/'+encodeURIComponent(f.id),'DELETE')}
+ const enrolled=await db.auth.mfaRequest('factors','POST',{factor_type:'totp',friendly_name:'Remitford Authenticator '+Date.now()});pendingMfaFactor=enrolled.id;$('mfaInstructions').textContent='First-time setup: add Remitford Office to your authenticator app, then enter its code.';$('mfaSetup').classList.remove('hidden');$('mfaQr').innerHTML=enrolled.totp?.qr_code?'<img alt="Authenticator QR code" style="width:220px;max-width:100%" src="'+enrolled.totp.qr_code+'">':'';$('mfaSecret').textContent='Manual setup key: '+(enrolled.totp?.secret||'')}
  return false;
 }
 $('mfaForm').onsubmit=async e=>{e.preventDefault();$('mfaError').textContent='Checking code…';try{await db.auth.mfaVerify(pendingMfaFactor,$('mfaCode').value.trim());$('mfaCode').value='';$('mfaError').textContent='';await load()}catch(err){$('mfaError').textContent='Code not accepted: '+err.message}};
