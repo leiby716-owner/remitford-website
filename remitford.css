@@ -172,3 +172,20 @@ html{scroll-padding-top:24px}body{font-synthesis:none;-webkit-font-smoothing:ant
 
 /* Stronger homepage hierarchy: headline followed by precise service descriptor */
 .rf-hero-subtitle{font-size:clamp(15px,1.65vw,20px);line-height:1.45;letter-spacing:.015em;margin:12px 0 16px;color:#175991}.rf-hero-subtitle strong{font-weight:750}.simple-home .hero.home .lead{max-width:670px;line-height:1.7}.simple-home .section>.wrap>p{max-width:960px;line-height:1.75}.simple-home .tile p{line-height:1.7}
+
+/* Remitford chat: polished conversational interface */
+#rf-chat #rf-panel{border:1px solid #d8e3ef!important;border-radius:18px!important;box-shadow:0 18px 60px rgba(7,28,61,.22)!important;overflow:hidden}
+#rf-chat .rf-chat-head{background:#0c2c52!important;color:#fff!important}
+#rf-chat .rf-chat-sub{font-size:12px!important;letter-spacing:.01em}
+#rf-chat #rf-log{background:#f7f9fc!important;scroll-behavior:smooth}
+#rf-chat .rf-msg{max-width:91%;border-radius:15px!important;line-height:1.55!important;padding:11px 14px!important;white-space:pre-wrap;overflow-wrap:anywhere}
+#rf-chat .rf-msg.rf-bot{background:#fff!important;color:#19314e!important;border:1px solid #e2eaf4!important;border-bottom-left-radius:5px!important}
+#rf-chat .rf-msg.rf-user{background:#175991!important;color:#fff!important;border-bottom-right-radius:5px!important}
+#rf-chat .rf-typing{display:flex!important;align-items:center;gap:5px;min-width:72px;min-height:39px}
+#rf-chat .rf-typing span{font-size:12px;color:#7892b0;animation:rf-typing-dot 1s ease-in-out infinite}
+#rf-chat .rf-typing span:nth-child(2){animation-delay:.15s}
+#rf-chat .rf-typing span:nth-child(3){animation-delay:.3s}
+@keyframes rf-typing-dot{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+#rf-chat #rf-topics button{border-radius:999px!important}
+#rf-chat #rf-ask input{min-width:0!important}
+@media(prefers-reduced-motion:reduce){#rf-chat .rf-typing span{animation:none}}
