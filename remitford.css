@@ -159,3 +159,6 @@ header .head-actions{display:flex;gap:12px;flex-wrap:wrap}
 #rf-language-dialog a:not(.btn){color:#175991!important}
 #rf-language-dialog :focus-visible{outline:3px solid #175991!important;outline-offset:3px}
 .rf-trust-item{border-color:#175991!important}
+
+/* Compact professional header and improved first-screen visibility — Dec 2026 */
+header .head{padding-block:8px!important;gap:12px!important}header .head .logo{width:clamp(175px,22vw,245px)!important;max-width:100%!important}header .nav{gap:clamp(12px,2vw,24px)!important;padding-block:9px!important}.hero.home{padding-block:clamp(28px,4vw,56px)!important}.hero.home h1{line-height:1.13}.rf-expanded-editorial .prose{max-width:850px}@media(max-width:600px){header .head{padding-block:7px!important}header .head .logo{width:180px!important}.hero.home{padding-block:26px!important}.head-actions{gap:6px!important}}
