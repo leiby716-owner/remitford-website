@@ -50,7 +50,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 function init(){
 if(document.getElementById("rf-chat"))return;
 const host=document.createElement("aside");host.id="rf-chat";host.setAttribute("aria-label","Remitford virtual website assistant");
-host.innerHTML='<button id="rf-launch" type="button" aria-expanded="false" aria-controls="rf-panel"><span aria-hidden="true">💬</span> Chat with Remitford</button><section id="rf-panel" hidden aria-label="Remitford virtual assistant"><div class="rf-chat-head"><img src="./remitford-logo%20(1).jpg" alt="Remitford LLC"><button type="button" id="rf-close" aria-label="Close chat">×</button></div><div class="rf-chat-sub">Virtual assistant · Instant general answers</div><div id="rf-log" role="log" aria-live="polite" aria-relevant="additions"></div><div id="rf-topics"></div><form id="rf-ask"><label class="rf-sr" for="rf-question">Your question</label><input id="rf-question" maxlength="350" placeholder="Type your question…" autocomplete="off"><button type="submit" aria-label="Send question">Send</button></form><div class="rf-chat-note">Automated responses, not a live employee. Do not share names of debtors, account numbers or financial details. <a href="./contact.html">Contact our team</a>.</div></section>';
+host.innerHTML='<button id="rf-launch" type="button" aria-expanded="false" aria-controls="rf-panel"><span aria-hidden="true">💬</span> Chat with Remitford</button><section id="rf-panel" hidden aria-label="Remitford virtual assistant"><div class="rf-chat-head"><img src="./remitford-logo%20(1).jpg" alt="Remitford LLC"><button type="button" id="rf-close" aria-label="Close chat">×</button></div><div class="rf-chat-sub">Free automated assistant · General information</div><div id="rf-log" role="log" aria-live="polite" aria-relevant="additions"></div><div id="rf-topics"></div><form id="rf-ask"><label class="rf-sr" for="rf-question">Your question</label><input id="rf-question" maxlength="350" placeholder="Type your question…" autocomplete="off"><button type="submit" aria-label="Send question">Send</button></form><div class="rf-chat-note">Automated responses, not a live employee. Do not share names of debtors, account numbers or financial details. <a href="./contact.html">Contact our team</a>.</div></section>';
 document.body.append(host);
 const $=id=>host.querySelector(id),panel=$("#rf-panel"),launch=$("#rf-launch"),log=$("#rf-log"),input=$("#rf-question"),topics=$("#rf-topics");
 let previous="",turns=0;
@@ -91,31 +91,15 @@ if(/^(hi|hello|hey|good morning|good afternoon|good evening)[! .]*$/.test(clean)
 if(/^(thanks|thank you|thank you so much|thx)[! .]*$/.test(clean)){add("You're welcome! Is there anything else I can help you find?","rf-bot");return}
 let key=selected||rules.find(([k,rx])=>rx.test(q))?.[0];
 if(!key&&previous&&/^(yes|yeah|sure|okay|ok|please|tell me more|how|what about that)[.!? ]*$/i.test(q))key=previous==="services"?"start":previous;
-if(!key){add("I want to make sure I understand. Is your question about business collections, an overdue invoice, fees, or an existing account? You can also contact our team for a personal response.","rf-bot","contact.html","Contact Remitford");return}
+if(!key){add("I may not have understood that correctly. I can explain full collections takeover, overdue invoices, fees, how we work, or how to reach our team. Which would help you most?","rf-bot","contact.html","Contact Remitford");return}
 previous=key;const a=replies[key];add(a.text,"rf-bot",a.url,a.label);
 }
 function toggle(open){panel.hidden=!open;launch.setAttribute("aria-expanded",String(open));if(open){input.focus();log.scrollTop=log.scrollHeight}else launch.focus()}
 launch.addEventListener("click",()=>toggle(panel.hidden));$("#rf-close").addEventListener("click",()=>toggle(false));host.addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden){e.preventDefault();toggle(false)}});
-add("Hi! Welcome to Remitford. I can help you explore our collections services, explain how we work, or connect you with our team. What brings you here today?","rf-bot");
+add("Hi! Welcome to Remitford. I can help you understand our collections services, explain how we work, or show you how to contact our team. What brings you here today?","rf-bot");
 for(const [label,key] of [["Full collections takeover","takeover"],["Overdue invoices","invoices"],["Fees & commissions","fees"],["Talk to our team","contact"]]){const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>reply(label,key));topics.append(b)}
 $("#rf-ask").addEventListener("submit",e=>{e.preventDefault();const q=input.value.trim();if(!q)return;input.value="";reply(q)});
 document.querySelectorAll(".quick-contact").forEach(x=>x.remove());
-}
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
-})();
-
-/* AI conversation bridge: server-side model access, no public API keys. */
-(()=>{"use strict";const endpoint="https://zitfopzligtwvzvljozb.supabase.co/functions/v1/remitford-ai-chat";let history=[],busy=false;
-function init(){const form=document.getElementById("rf-ask"),input=document.getElementById("rf-question"),log=document.getElementById("rf-log");if(!form||!input||!log)return;
-const note=document.querySelector(".rf-chat-sub");if(note)note.textContent="AI assistant · General business information";
-function add(t,who){const el=document.createElement("div");el.className="rf-msg "+who;el.textContent=t;log.append(el);log.scrollTop=log.scrollHeight;return el}
-async function send(q){if(busy||!q)return;busy=true;const btn=form.querySelector("button[type=submit]");if(btn)btn.disabled=true;add(q,"rf-user");const pending=add("Thinking…","rf-bot");const next=[...history,{role:"user",content:q}].slice(-12);
-try{const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),22000);let res;try{res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:next}),signal:controller.signal})}finally{clearTimeout(timer)}
-if(!res.ok)throw new Error("unavailable");const data=await res.json();if(!data.reply)throw new Error("empty");
-pending.textContent=data.reply;history=[...next,{role:"assistant",content:data.reply}].slice(-12);
-}catch(e){pending.textContent="Our AI chat is not available yet. For a personal response, please call 929-627-3221 or email leo@remitford.com.";const a=document.createElement("a");a.href="./contact.html";a.textContent=" Contact Remitford";pending.append(a)}finally{busy=false;if(btn)btn.disabled=false;input.focus()}}
-form.addEventListener("submit",e=>{e.preventDefault();e.stopImmediatePropagation();const q=input.value.trim();input.value="";if(q)send(q)},true);
-const topic=document.getElementById("rf-topics");if(topic)topic.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;e.stopImmediatePropagation();e.preventDefault();send(b.textContent.trim())},true);
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
