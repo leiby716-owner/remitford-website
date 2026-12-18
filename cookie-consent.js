@@ -83,16 +83,49 @@ const rules=[
 ["services",/\b(collection|collect|receivable|services|business|help|do you do|what do you do)\b/i]
 ];
 function add(text,who,url,label){const el=document.createElement("div");el.className="rf-msg "+who;const show=()=>{el.classList.remove("rf-typing");el.textContent=text;if(url){const a=document.createElement("a");a.href="./"+url;a.textContent=label;el.append(document.createElement("br"),a)}log.scrollTop=log.scrollHeight};if(who==="rf-bot"&&turns>0){el.classList.add("rf-typing");el.setAttribute("aria-label","Preparing a reply");el.innerHTML='<span aria-hidden="true">●</span><span aria-hidden="true">●</span><span aria-hidden="true">●</span>';log.append(el);log.scrollTop=log.scrollHeight;setTimeout(()=>{el.removeAttribute("aria-label");show()},650)}else{log.append(el);show()}}
+const extra={
+timeline:{text:"The timing depends on the account, how complete the records are and how the customer responds. We can review your situation and explain the proposed follow-up process, but we don't promise a recovery date.",url:"collection-process.html",label:"Our process"},
+documents:{text:"For a business collections review, it helps to have invoices, statements, customer contact details, due dates, and any payment or dispute history. Please don't paste private account records into this chat. Our team can explain how to provide them securely.",url:"account-preparation.html",label:"Preparing an account"},
+settlements:{text:"Settlement requests, discounts and payment arrangements should follow the authority agreed with the business client. We can explain how those decisions fit into a collections workflow; we can't approve a particular settlement in this chat.",url:"settlement-inquiries.html",label:"Settlement inquiries"},
+industries:{text:"We work with many types of businesses, including wholesalers, retailers, food suppliers, contractors, professional services and other companies managing unpaid receivables. Tell me your industry and whether you need complete takeover or selected account follow-up.",url:"industries.html",label:"Industries we serve"},
+eligibility:{text:"We can discuss both small and large account portfolios, including a single overdue invoice. Whether an account is suitable depends on its history, supporting records and applicable requirements.",url:"business-application.html",label:"Discuss your accounts"},
+communication:{text:"Professional follow-up can involve calls, written communication, account notes and documented next steps, depending on the arrangement. We aim for clear, respectful communication and a record of what happened.",url:"collection-process.html",label:"How we work"},
+client:{text:"If you're an existing business client, our team can help with your account updates, records and next steps. This public chat doesn't access private client records.",url:"client-support.html",label:"Client support"},
+hours:{text:"You can reach Remitford at 929-627-3221 or leo@remitford.com. We don't publish fixed office hours or promise an instant personal response.",url:"contact.html",label:"Contact information"},
+legal:{text:"Collection rules and required authorizations can vary by state and by account type. Our team reviews the proposed work against applicable requirements before accepting it. For legal advice, please consult a qualified professional.",url:"compliance.html",label:"Compliance information"},
+language:{text:"You can browse Remitford's website in the available language options. If you prefer to speak with our team in a particular language, mention that in your inquiry.",url:"language.html",label:"Language options"}
+};
+const extended=[
+["hours",/\b(hour|hours|open|closed|available|weekend|sunday|friday|saturday|appointment|office time)\b/i],
+["timeline",/\b(how long|how soon|how fast|time frame|timeline|when will|how many days|duration|quickly|speed)\b/i],
+["documents",/\b(document|documents|paperwork|proof|records|receipt|contract|purchase order|need to provide|what do i need|prepare|upload|send you)\b/i],
+["settlements",/\b(settle|settlement|discount|negotiate|negotiation|installment|payment plan|arrangement|partial payment)\b/i],
+["industries",/\b(industry|industries|restaurant|grocery|wholesale|retail|supplier|contractor|construction|school|caterer|manufacturer|vendor|trucking|medical|dentist)\b/i],
+["eligibility",/\b(minimum|maximum|small amount|large amount|how many accounts|one invoice|old debt|aged debt|collectable|eligible|qualify|age of debt)\b/i],
+["communication",/\b(call customers|call debtors|follow up|follow-up|reminder|letter|email customers|communication|reach out|contact customers)\b/i],
+["client",/\b(existing client|my company|my cases|my portfolio|client portal|client account|client login|my report)\b/i],
+["legal",/\b(legal|law|lawyer|attorney|license|licensed|compliance|regulation|state law|court|sue|lawsuit)\b/i],
+["language",/\b(spanish|yiddish|hebrew|language|translate|translation)\b/i]
+];
 function reply(q,selected){
 add(q,"rf-user");turns++;
-if(/\b(?:ssn|social security|password|routing number|account number|card number)\b|\b\d{9,}\b/i.test(q)){add("For your privacy, please don't share account or payment details here. Contact us directly for help with a specific account.","rf-bot","contact.html","Contact Remitford");return}
+if(/\b(?:ssn|social security|password|routing number|account number|card number)\b|\b\d{9,}\b/i.test(q)){add("For your privacy, please don't share account or payment details here. Contact our team directly for help with a specific account.","rf-bot","contact.html","Contact Remitford");return}
 const clean=q.toLowerCase().trim();
-if(/^(hi|hello|hey|good morning|good afternoon|good evening)[! .]*$/.test(clean)){add("Hello! Welcome to Remitford. Are you looking for help managing business collections, following up on overdue invoices, or something else?","rf-bot");return}
-if(/^(thanks|thank you|thank you so much|thx)[! .]*$/.test(clean)){add("You're welcome! Is there anything else I can help you find?","rf-bot");return}
-let key=selected||rules.find(([k,rx])=>rx.test(q))?.[0];
-if(!key&&previous&&/^(yes|yeah|sure|okay|ok|please|tell me more|how|what about that)[.!? ]*$/i.test(q))key=previous==="services"?"start":previous;
-if(!key){add("I may not have understood that correctly. I can explain full collections takeover, overdue invoices, fees, how we work, or how to reach our team. Which would help you most?","rf-bot","contact.html","Contact Remitford");return}
-previous=key;const a=replies[key];add(a.text,"rf-bot",a.url,a.label);
+if(/^(hi|hello|hey|good morning|good afternoon|good evening)[! .]*$/.test(clean)){add("Hello! Welcome to Remitford. What would you like to know about our services?","rf-bot");return}
+if(/^(thanks|thank you|thank you so much|thx|appreciate it)[! .]*$/.test(clean)){add("You're welcome. Is there anything else I can help with?","rf-bot");return}
+if(/\b(are you (a |an )?(ai|bot|human|person)|is this ai|real person)\b/i.test(q)){add("I'm Remitford's automated website assistant. I can answer many general questions, but I'm not a live employee or a full AI language model. If you'd like a person, I can show you how to reach our team.","rf-bot","contact.html","Talk to Remitford");return}
+const allRules=[...extended,...rules];
+let key=selected;
+if(!key){
+ const matches=allRules.filter(([,rx])=>rx.test(q)).map(([k])=>k);
+ key=matches[0];
+ if(/\b(yes|yeah|sure|okay|ok|please|tell me more|what about that|and that|explain more)\b/i.test(clean)&&clean.split(/\s+/).length<=4&&previous)key=previous==="services"?"process":previous;
+ if(!key&&/\b(collection|business|account|invoice|debt|customer|money|receivable)\b/i.test(q))key="services";
+}
+if(key){previous=key;const a=extra[key]||replies[key];if(a){add(a.text,"rf-bot",a.url,a.label);return}}
+if(/\b(who|what|where|why|when|how|can|could|do|does|is|are|will|would|should)\b/i.test(q)){
+add("That's a fair question. I don't have a reliable answer to that specific detail, and I don't want to guess. Remitford's team can give you an accurate answer for your situation. You can call 929-627-3221 or send an inquiry online.","rf-bot","contact.html","Ask our team");return}
+add("I can help with general information about Remitford, but I don't have enough information to answer that accurately. You can contact our team directly for a specific answer.","rf-bot","contact.html","Contact our team");
 }
 function toggle(open){panel.hidden=!open;launch.setAttribute("aria-expanded",String(open));if(open){input.focus();log.scrollTop=log.scrollHeight}else launch.focus()}
 launch.addEventListener("click",()=>toggle(panel.hidden));$("#rf-close").addEventListener("click",()=>toggle(false));host.addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden){e.preventDefault();toggle(false)}});
