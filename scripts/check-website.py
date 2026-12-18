@@ -34,12 +34,36 @@ for loc in tree.findall(".//{*}loc"):
     path=unquote(urlsplit(loc.text).path).lstrip("/") or "index.html"
     if not (root/path).exists(): errors.append("Sitemap missing: "+path)
 
+# Each sitemap URL should describe a distinct page, including when JavaScript is disabled.
+seen_fields = {}
+for loc in tree.findall(".//{*}loc"):
+    file = root / (unquote(urlsplit(loc.text).path).lstrip("/") or "index.html")
+    if not file.is_file():
+        continue
+    source = file.read_text(encoding="utf-8")
+    for field, pattern in {
+        "title": r"<title>(.*?)</title>",
+        "description": r'<meta name="description" content="([^"]+)"',
+        "canonical": r'<link rel="canonical" href="([^"]+)"',
+    }.items():
+        values = re.findall(pattern, source, re.I | re.S)
+        if len(values) != 1 or not values[0].strip():
+            errors.append(f"{file.name}: expected one nonempty {field}")
+            continue
+        value = values[0].strip()
+        if field == "canonical" and value != loc.text:
+            errors.append(f"{file.name}: canonical does not match sitemap")
+        key = (field, value.casefold())
+        if key in seen_fields:
+            errors.append(f"{file.name}: duplicate {field} with {seen_fields[key]}")
+        seen_fields[key] = file.name
+
 # Regression checks for the business model and the most important conversion pages.
 homepage=(root/"index.html").read_text(encoding="utf-8")
 catalog=(root/"catalog.html").read_text(encoding="utf-8")
 application=(root/"business-application.html").read_text(encoding="utf-8")
 shared=(root/"cookie-consent.js").read_text(encoding="utf-8")
-for phrase in ("Full accounts receivable management", "Overdue balances", "Just a few"):
+for phrase in ("Full accounts receivable management", "Overdue balances", "One invoice or a small group"):
     if phrase.casefold() not in homepage.casefold(): errors.append("Homepage missing service category: "+phrase)
 for phrase in ("Manage all our accounts receivable", "Collections on a few overdue invoices", "Collections on one unpaid invoice"):
     if phrase not in application: errors.append("Business application missing choice: "+phrase)
