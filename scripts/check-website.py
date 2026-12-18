@@ -63,7 +63,7 @@ homepage=(root/"index.html").read_text(encoding="utf-8")
 catalog=(root/"catalog.html").read_text(encoding="utf-8")
 application=(root/"business-application.html").read_text(encoding="utf-8")
 shared=(root/"cookie-consent.js").read_text(encoding="utf-8")
-for phrase in ("Full accounts receivable management", "Overdue balances", "One invoice or a small group"):
+for phrase in ("Full collections takeover", "Overdue invoices", "Accounts receivable support"):
     if phrase.casefold() not in homepage.casefold(): errors.append("Homepage missing service category: "+phrase)
 for phrase in ("Manage all our accounts receivable", "Collections on a few overdue invoices", "Collections on one unpaid invoice"):
     if phrase not in application: errors.append("Business application missing choice: "+phrase)
