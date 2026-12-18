@@ -137,6 +137,40 @@ document.querySelectorAll(".quick-contact").forEach(x=>x.remove());
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
 
+/* Cloudflare Workers AI chat: falls back to existing answers if AI is unavailable. */
+(()=>{"use strict";
+function init(){
+ const host=document.getElementById("rf-chat");if(!host)return;
+ const form=host.querySelector("#rf-ask"),input=host.querySelector("#rf-question"),log=host.querySelector("#rf-log"),topics=host.querySelector("#rf-topics");
+ if(!form||!input||!log)return;
+ const endpoint="https://remitford-ai-chat.leiby716.workers.dev/";
+ let history=[],busy=false;
+ const append=(message,kind)=>{const el=document.createElement("div");el.className="rf-msg "+kind;el.textContent=message;log.append(el);log.scrollTop=log.scrollHeight;return el};
+ async function send(question){
+  if(busy||!question)return;
+  busy=true;const button=form.querySelector('button[type="submit"]');if(button)button.disabled=true;
+  append(question,"rf-user");
+  const pending=append("● ● ●","rf-bot rf-typing");
+  const next=[...history,{role:"user",content:question}].slice(-10);
+  try{
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
+   let response;try{response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:next}),signal:controller.signal})}finally{clearTimeout(timer)}
+   if(!response.ok)throw new Error("AI unavailable");
+   const data=await response.json();
+   if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("Empty reply");
+   pending.classList.remove("rf-typing");pending.textContent=data.reply;
+   history=[...next,{role:"assistant",content:data.reply}].slice(-10);
+  }catch(e){
+   pending.classList.remove("rf-typing");
+   pending.textContent="The AI assistant is temporarily unavailable. You can still reach Remitford at 929-627-3221 or leo@remitford.com.";
+  }finally{busy=false;if(button)button.disabled=false;log.scrollTop=log.scrollHeight}
+ }
+ form.addEventListener("submit",e=>{e.preventDefault();e.stopImmediatePropagation();const q=input.value.trim();if(!q)return;input.value="";send(q)},true);
+ if(topics)topics.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;e.preventDefault();e.stopImmediatePropagation();send(b.textContent.trim())},true);
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();
+
 (()=>{const codes='en es fr de it pt ar zh-CN zh-TW ru hi bn ur he yi uk pl nl ro tr fa ko ja vi th id ms tl sw am af sq hy az eu be bs bg ca ceb ny co hr cs da eo et fi fy gl ka el gu ht ha haw hu is ig ga jw kn kk km ku ky lo la lv lt lb mk mg ml mt mi mr mn my ne no ps pa sm gd sr st sn sd si sk sl so su sv tg ta te tk ug uz cy xh yo zu as bho dv doi ee gn ilo kri ckb ln lg mai mni-Mtei lus om qu sa nso ti ts ak'.split(' ');function init(){if(document.getElementById('rf-language-dialog'))return;document.querySelectorAll('a[href]').forEach(a=>{if(['./yiddish.html','yiddish.html'].includes(a.getAttribute('href'))){a.href='./language.html';a.textContent='Change language';a.removeAttribute('lang')}});const nav=document.querySelector('.enterprise-links')||document.querySelector('nav.nav')||document.querySelector('header')||document.body;let b=nav.querySelector('a[href="./language.html"]');if(!b){b=document.createElement('a');b.href='./language.html';nav.append(b)}b.textContent='🌐 Change language';const n=document.createElement('div');n.className='rf-english-only';n.innerHTML='<strong>Remitford communicates in English only.</strong> · Website translation available';const head=document.querySelector('header');if(head)head.insertAdjacentElement('afterend',n);else document.body.prepend(n);const d=document.createElement('dialog');d.id='rf-language-dialog';d.setAttribute('aria-labelledby','rf-language-title');d.innerHTML='<div class="rf-language-head"><h2 id="rf-language-title">Change language</h2><button type="button" class="rf-language-close" aria-label="Close language menu">×</button></div><p>Read public website information in your preferred language.</p><p><strong>Remitford communicates in English only.</strong> All calls, emails, inquiries and staff assistance are in English.</p><label for="rf-language-select">Choose language</label><select id="rf-language-select"></select><div class="rf-language-actions"><button type="button" class="btn" id="rf-translate">Translate public page</button><a href="https://translate.google.com/?op=websites" class="btn outline">More languages</a></div><p class="rf-language-note">Translation opens Google’s public translation service in this tab, where available. Do not submit forms or confidential information in translated copies. For in-place translation, use your browser’s Translate option.</p><a href="./language.html">Language instructions</a>';document.body.append(d);const select=d.querySelector('select');let names;try{names=new Intl.DisplayNames(['en'],{type:'language'})}catch(e){}const list=[...new Set(codes)].map(code=>{let label=code;try{label=names?names.of(code):code}catch(e){}return{code,label}}).sort((a,b)=>a.label.localeCompare(b.label));for(const item of list){const o=document.createElement('option');o.value=item.code;o.textContent=item.label;select.append(o)}select.value='en';function show(e){if(e)e.preventDefault();if(!d.open)d.showModal()}b.addEventListener('click',show);document.querySelectorAll('.rf-language-open').forEach(x=>x.addEventListener('click',show));d.querySelector('.rf-language-close').addEventListener('click',()=>d.close());d.querySelector('#rf-translate').addEventListener('click',()=>{const lang=select.value;if(lang==='en'){d.close();return}const pathname=['/language.html','/yiddish.html'].includes(location.pathname)?'/':location.pathname;const u=new URL('https://translate.google.com/translate');u.searchParams.set('sl','en');u.searchParams.set('tl',lang);u.searchParams.set('u','https://remitford.com'+pathname);location.assign(u.href)});document.querySelectorAll('form.inquiry').forEach(f=>{const p=document.createElement('p');p.className='rf-form-language';p.textContent='Please submit this inquiry in English. Remitford communicates in English only.';f.prepend(p)});const chat=document.querySelector('.rf-chat-sub');if(chat)chat.textContent='Automated assistant · English only · General information';}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init()})();
 
 
