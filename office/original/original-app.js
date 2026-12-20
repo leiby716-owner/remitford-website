@@ -692,8 +692,8 @@ function rfSendStatement(id,channel){
  const inv=accountInvoices(rr),company=stName(p.storeId)||'Company';
  const detail=inv.map(x=>'Invoice '+x.invoice+(x.invoiceDate?' ('+x.invoiceDate+')':'')+': original '+money(x.original)+', paid '+money(x.paid)+', balance '+money(x.balance)).join('\\n');
  const body='Hello '+(p.customer||'')+',\\n\\nHere is your account statement from '+company+'.\\n\\n'+detail+'\\n\\nTotal paid: '+money(inv.reduce((a,x)=>a+x.paid,0))+'\\nRemaining balance: '+money(accountBalance(rr))+'\\n\\nPlease let us know if you have any questions.\\n\\nThank you,\\n'+company;
- if(channel==='email'){const to=accountContactEmail(rr);if(!to)return alert('Add the customer email address first.');window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Account statement - '+company)+'&body='+encodeURIComponent(body)}
- else {const phone=String(rr.find(x=>x.phone)?.phone||p.phone||'').replace(/[^0-9+]/g,'');if(!phone)return alert('Add the customer phone number first.');window.location.href='sms:'+phone+'?body='+encodeURIComponent(body)}
+ if(channel==='email'){alert('Direct email statement sending is not connected yet. IONOS server-side email delivery must be configured before this button can send.');return;const to=accountContactEmail(rr);if(!to)return alert('Add the customer email address first.');window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Account statement - '+company)+'&body='+encodeURIComponent(body)}
+ else {alert('Direct text statement sending is not connected yet. An SMS delivery provider must be configured.');return;const phone=String(rr.find(x=>x.phone)?.phone||p.phone||'').replace(/[^0-9+]/g,'');if(!phone)return alert('Add the customer phone number first.');window.location.href='sms:'+phone+'?body='+encodeURIComponent(body)}
 }
 function rfEmailForAddress(address,storeId){
  const matches=db.payments.filter(x=>[x.email,x.owner1Email,x.owner2Email].some(v=>String(v||'').trim().toLowerCase()===String(address).trim().toLowerCase())&&(storeId==null||String(x.storeId)===String(storeId)));
