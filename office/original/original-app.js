@@ -606,6 +606,17 @@ window.rfOneClickUpdate=()=>location.reload();
 (function(){let bar=document.createElement('div');bar.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#142c44;color:white;padding:8px 16px;z-index:99999;font:13px Arial';let msg=document.createTextNode('Connected to shared online records');bar.append(msg);let b=document.createElement('button');b.textContent='Refresh shared records';b.style.marginLeft='15px';b.onclick=()=>{if(confirm('Refresh shared records? Unsaved edits will be lost.'))location.reload()};bar.append(b);document.body.append(bar);document.body.style.paddingBottom='45px';setInterval(async()=>{try{let x=await rfCloudRefresh();msg.textContent=window.rfCloudWriteFailed?'Last save failed — reload before making more changes.':x.revision!==window.rfRevision?'New changes available — refresh when finished editing.':'Connected to shared online records'}catch(e){msg.textContent='Online connection unavailable — do not enter payments until reconnected.'}},15000)})();
 
 // Original Remitford: viewer mode keeps account information visible but prevents editing.
+function rfViewerHideActions(scope){
+  if(!window.rfReadOnly)return;
+  const root=scope||document;
+  const actionWords=/^(?:\+\s*)?(?:add|new|edit|delete|remove|save|import|upload|merge|split|settle|record|create|update|change|manage|send|call|text|email|whatsapp|pay|process|apply|approve|reject|void|restore|clear|reset|backup|download backup|software update|settings|commission|collect|transfer|make payment|add bill|add action|add note|add customer|add store)/i;
+  for(const el of root.querySelectorAll('button,input[type="submit"],input[type="file"],[role="button"]')){
+    const label=(el.textContent||el.value||el.getAttribute('aria-label')||'').trim();
+    const action=el.getAttribute('onclick')||'';
+    if(el.matches('input[type="file"]')||actionWords.test(label)||/\b(?:edit|delete|remove|save|import|upload|merge|split|send|record|manage|settle|create|add|approve|reject|void|restore)\w*\s*\(/i.test(action))el.hidden=true;
+  }
+  for(const el of document.querySelectorAll('#topactions button,#modalSave'))el.hidden=true;
+}
 function rfApplyViewerMode(){
   const root=document.getElementById('app');
   if(!root)return;
@@ -618,7 +629,7 @@ function rfApplyViewerMode(){
       if(!allow.test(label))btn.hidden=true;
     }
   }
-  for(const el of document.querySelectorAll('#topactions button'))el.hidden=true;
+  rfViewerHideActions(document);
   if(!document.getElementById('rfViewerBanner')){
     const bar=document.createElement('div');bar.id='rfViewerBanner';bar.className='card';
     bar.innerHTML='<strong>Read-only access</strong> — View your authorized accounts, payments, notes and updates. <button type="button" id="rfViewerRefresh">Refresh updates</button>';
@@ -639,6 +650,8 @@ if(window.rfReadOnly){
       e.preventDefault();e.stopImmediatePropagation();
     }
   },true);
+  new MutationObserver(()=>rfViewerHideActions(document)).observe(document.body,{childList:true,subtree:true});
+  rfViewerHideActions(document);
   setInterval(()=>{if(!document.hidden&&!document.querySelector('.modalbg[style*="flex"]'))rfViewerRefresh()},60000);
 }
 
