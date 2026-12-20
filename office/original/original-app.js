@@ -685,7 +685,7 @@ function rfDraftMessage(id,preferredType){
  const language=document.createElement('select');language.innerHTML='<option value="en">English</option><option value="yi">American Yiddish · אידיש</option>';
  const area=document.createElement('textarea');area.rows=10;area.style.width='100%';
  type.value=preferredType==='text'?'text':'email';
- const update=()=>{const yi=language.value==='yi';area.value=type.value==='text'?(yi?yiddishText:textBody):(yi?yiddishEmail:body);area.dir=yi?'rtl':'ltr';area.lang=yi?'yi':'en'};
+ const update=()=>{const yi=language.value==='yi';const enExtra=contextEn+promiseEn;area.value=type.value==='text'?(yi?yiddishText:textBody+' '+enExtra):(yi?yiddishEmail:body.replace('Please contact us to discuss payment',enExtra+'Please contact us to discuss payment'));area.dir=yi?'rtl':'ltr';area.lang=yi?'yi':'en'};
  type.onchange=update;language.onchange=update;update();if(blocked){note.textContent='Account is marked disputed or on hold. Review the account before contacting the customer.';}
  const actions=document.createElement('div');actions.className='modalactions';
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>modal.remove();
