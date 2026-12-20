@@ -4,6 +4,8 @@
   const BASE='https://zitfopzligtwvzvljozb.supabase.co';
   const KEY='sb_publishable_3Y9FqriNx5qPdZpwyf6T9w_4XbyC6yW';
   let session=null;
+  window.rfReadOnly=false;
+  window.rfWorkerAccess=null;
   const memory=new Map();
   window.rfTransientStorage={getItem:k=>memory.has(k)?memory.get(k):null,setItem:(k,v)=>memory.set(k,String(v)),removeItem:k=>memory.delete(k)};
   const headers=()=>({'apikey':KEY,'Authorization':'Bearer '+session.access_token});
@@ -80,9 +82,15 @@
         const token=await res.json();if(!res.ok)throw Error('Incorrect email or password');
         session=token;session.expires_at=Math.floor(Date.now()/1000)+Number(token.expires_in||3600);
         if(!await request('/rest/v1/rpc/remitford_email_status',{method:'POST',body:{}}))throw Error('Your employee access is inactive.');
+        const user=await request('/auth/v1/user');
+        const staff=(await request('/rest/v1/remitford_staff?user_id=eq.'+encodeURIComponent(user.id)+'&select=role,active'))?.[0];
+        if(!staff?.active)throw Error('Your employee access is inactive.');
+        const permissions=await request('/rest/v1/remitford_store_access?user_id=eq.'+encodeURIComponent(user.id)+'&select=store_id,can_view,can_add,can_edit,can_delete');
+        window.rfWorkerAccess=permissions;
+        window.rfReadOnly=!['owner','manager'].includes(staff.role)&&!permissions.some(p=>p.can_add||p.can_edit||p.can_delete);
         await request('/rest/v1/rpc/remitford_original_read',{method:'POST',body:{}});
         document.getElementById('rfCloudPassword').value='';
-        const script=document.createElement('script');script.src='original-app.js?v=20261220-1';script.onload=()=>{if(window.rfCloudAppReady){login.hidden=true;document.body.classList.remove('rf-cloud-locked')}else{status.textContent='The original office did not finish loading. Refresh this page and try again.';button.disabled=false}};script.onerror=()=>{status.textContent='Application failed to load.';button.disabled=false};document.body.append(script);
+        const script=document.createElement('script');script.src='original-app.js?v=20261220-readonly2';script.onload=()=>{if(window.rfCloudAppReady){login.hidden=true;document.body.classList.remove('rf-cloud-locked')}else{status.textContent='The original office did not finish loading. Refresh this page and try again.';button.disabled=false}};script.onerror=()=>{status.textContent='Application failed to load.';button.disabled=false};document.body.append(script);
         setInterval(()=>refresh().catch(()=>{status.textContent='Session expired. Sign in again.';login.hidden=false;document.body.classList.add('rf-cloud-locked');button.disabled=true}),45000);
       }catch(err){session=null;status.textContent=err.message;button.disabled=false}
     };
