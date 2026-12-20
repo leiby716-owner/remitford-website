@@ -674,25 +674,36 @@ function rfDraftMessage(id,preferredType){
  const w=rr.find(x=>x.workflow)?.workflow||{},history=(w.history||[]).slice(-4),smart=smartMeta(rr);
  const last=history.length?history[history.length-1]:null;
  const lastNote=String(last?.note||smart.notes?.slice(-1)[0]?.note||'').trim().slice(0,500);
+ const timeline=smartTimeline(rr).filter(x=>x.date||x.note).slice(0,12);
+ const details=timeline.map(x=>({date:String(x.date||'').slice(0,20),type:String(x.type||'Activity').slice(0,90),note:String(x.note||'').replace(/[\\r\\n]+/g,' ').slice(0,240)}));
+ const historySummary=details.slice(0,5).map(x=>(x.date?x.date+' — ':'')+x.type+(x.note?': '+x.note:'')).join('\\n');
+ const noteText=details.filter(x=>x.note).slice(0,5).map(x=>x.note).join(' ').toLowerCase();
+ const disputed=/disput|wrong amount|incorrect|not mine|טעות|נישט ריכטיג/.test(noteText);
+ const alreadyPaid=/already paid|paid in full|payment sent|שוין באצאלט/.test(noteText);
+ const waiting=/call back|follow up|next week|next month|צוריקרופן/.test(noteText);
+ const historyPrompt=disputed?'A prior note may mention a dispute; verify it before requesting payment.':alreadyPaid?'A prior note may say payment was sent; verify the payment before following up.':waiting?'A prior note mentions a future follow-up; review the agreed timing.':'Review the latest notes before sending.';
+
  const nextDate=w.due||rr.map(x=>x.nextCall).filter(Boolean).sort()[0]||'';
- const blocked=!!w.hold||smart.flag==='Disputed'||smart.flag==='Do Not Contact';
+ const blocked=!!w.hold||smart.flag==='Disputed'||smart.flag==='Do Not Contact'||disputed;
  const contextEn=last?'Our last recorded contact ('+String(last.date||'')+') was marked '+String(last.result||'')+'. ':'';
  const promiseEn=w.promise&&nextDate?'Our records show a payment was promised for '+nextDate+'. ':'';
  const contextYi=last?'מיר האבן געהאט א פארשריבענע נאכפאלגונג דעם '+String(last.date||'')+'. ':'';
  const promiseYi=w.promise&&nextDate?'מיר האבן זיך געהאט אפגערעדט וועגן א באצאלונג ביז '+nextDate+'. ':'';
  const yiGreeting='א גוטן '+(p.contact||p.customer||'')+',';
- const yiddishEmail=yiGreeting+'\n\nמיר ווילן זיך נאר נאכפרעגן וועגן דעם באלאנס פון '+balance+' ביי '+company+'. '+contextYi+promiseYi+'קענט איר אונז ביטע לאזן וויסן ווען עס וועט אייך זיין מעגליך צו באצאלן? אויב איר האט שוין באצאלט, אדער עפעס איז נישט קלאר, לאזט אונז וויסן. מיר וועלן עס גערן נאכקוקן.\n\nא גרויסן דאנק,\n'+company;
+ const extraYi=alreadyPaid?'אויב איר האט שוין געשיקט די באצאלונג, ביטע לאזט אונז וויסן כדי מיר זאלן עס קענען נאכקוקן. ':waiting?'מיר פרעגן נאר נאך ווי מיר האבן זיך געהאט אפגערעדט. ':'';
+ const yiddishEmail=yiGreeting+'\n\nמיר ווילן זיך נאר נאכפרעגן וועגן דעם באלאנס פון '+balance+' ביי '+company+'. '+contextYi+promiseYi+extraYi+'קענט איר אונז ביטע לאזן וויסן ווען עס וועט אייך זיין מעגליך צו באצאלן? אויב איר האט שוין באצאלט, אדער עפעס איז נישט קלאר, לאזט אונז וויסן. מיר וועלן עס גערן נאכקוקן.\n\nא גרויסן דאנק,\n'+company;
  const yiddishText=yiGreeting+' מיר שרייבן אייך וועגן דעם אפענעם באלאנס פון '+balance+' ביי '+company+'. '+contextYi+promiseYi+'קענט איר אונז ביטע לאזן וויסן ווען עס וועט אייך זיין מעגליך צו באצאלן? אויב איר האט שוין באצאלט, לאזט אונז וויסן. א גרויסן דאנק!';
  const modal=document.createElement('div');modal.className='modalbg show';
  const panel=document.createElement('div');panel.className='modal';
  const title=document.createElement('h2');title.textContent='Send a message';
- const note=document.createElement('p');note.className='muted small';note.textContent='Choose English or American Yiddish, review the message, then open your email or text application to send.';
+ const note=document.createElement('p');note.className='muted small';note.textContent='Review the account history and message before sending. '+historyPrompt;
+ const historyPanel=document.createElement('details');const historyTitle=document.createElement('summary');historyTitle.textContent='Recorded follow-ups and payments ('+details.length+')';const historyBody=document.createElement('pre');historyBody.style.cssText='white-space:pre-wrap;max-height:180px;overflow:auto;font-size:12px';historyBody.textContent=historySummary||'No recorded activity found.';historyPanel.append(historyTitle,historyBody);
  const type=document.createElement('select');type.innerHTML='<option value="email">Email</option><option value="text">Text</option>';
  const language=document.createElement('select');language.innerHTML='<option value="en">English</option><option value="yi">American Yiddish · אידיש</option>';
  const recipient=document.createElement('input');recipient.type=preferredType==='text'?'tel':'email';recipient.value=preferredType==='text'?phoneNumber:emailAddress;recipient.placeholder=preferredType==='text'?'Customer phone number':'Customer email address';recipient.style.width='100%';
  const area=document.createElement('textarea');area.rows=14;area.style.width='100%';
  type.value=preferredType==='text'?'text':'email';
- const update=()=>{const yi=language.value==='yi';const enExtra=contextEn+promiseEn;const base=type.value==='text'?(yi?yiddishText:textBody+' '+enExtra):(yi?yiddishEmail:body.replace('Please contact us to discuss payment',enExtra+'Please contact us to discuss payment'));area.value=base+(yi?'\n\nפירוט פון חשבון:\n':'\n\nAccount details:\n')+(yi?ledgerYi:ledgerEn)+(yi?'\nשוין באצאלט: ':'\nTotal paid: ')+money(totalPaid)+(yi?'\nאיבעריגער באלאנס: ':'\nRemaining balance: ')+balance;area.dir=yi?'rtl':'ltr';area.lang=yi?'yi':'en'};
+ const update=()=>{const yi=language.value==='yi';const enExtra=contextEn+promiseEn+(alreadyPaid?'Please confirm whether your recent payment has been received. ':waiting?'We are following up as noted in our previous contact. ':'');const base=type.value==='text'?(yi?yiddishText:textBody+' '+enExtra):(yi?yiddishEmail:body.replace('Please contact us to discuss payment',enExtra+'Please contact us to discuss payment'));area.value=base+(yi?'\n\nפירוט פון חשבון:\n':'\n\nAccount details:\n')+(yi?ledgerYi:ledgerEn)+(yi?'\nשוין באצאלט: ':'\nTotal paid: ')+money(totalPaid)+(yi?'\nאיבעריגער באלאנס: ':'\nRemaining balance: ')+balance;area.dir=yi?'rtl':'ltr';area.lang=yi?'yi':'en'};
  type.onchange=()=>{recipient.type=type.value==='text'?'tel':'email';recipient.value=type.value==='text'?phoneNumber:emailAddress;recipient.placeholder=type.value==='text'?'Customer phone number':'Customer email address';update()};language.onchange=update;update();if(blocked){note.textContent='Account is marked disputed or on hold. Review the account before contacting the customer.';}
  const actions=document.createElement('div');actions.className='modalactions';
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>modal.remove();
@@ -707,7 +718,7 @@ function rfDraftMessage(id,preferredType){
    window.location.href='sms:'+number+'?body='+encodeURIComponent(area.value);
   }
  };
- actions.append(close,copy,send);panel.append(title,note,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
+ actions.append(close,copy,send);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
 }
 
 function rfQuickSearch(){
