@@ -665,13 +665,18 @@ function rfDraftMessage(id,preferredType){
  const subject='Account follow-up - '+company;
  const body=greeting+'\n\nWe are following up regarding the outstanding balance of '+balance+' on your account with '+company+'. Please contact us to discuss payment or let us know if any information needs review.\n\nThank you,\n'+company;
  const textBody=greeting+' This is '+company+' following up regarding your outstanding balance of '+balance+'. Please contact us with questions or to discuss payment. Thank you.';
+ const yiddishEmail='א גוטן '+(p.contact||p.customer||'')+',\\n\\nמיר שרייבן אייך וועגן דעם אפענעם באלאנס פון '+balance+' אויף אייער קאנטע ביי '+company+'. ביטע פארבינדט זיך מיט אונז צו רעדן וועגן באצאלונג. אויב איר האט פראגעס אדער איר האלט אז עפעס שטימט נישט, לאזט אונז וויסן כדי מיר זאלן עס קענען איבערקוקן.\\n\\nא דאנק,\\n'+company;
+ const yiddishText='א גוטן '+(p.contact||p.customer||'')+', דאס איז '+company+'. מיר שרייבן וועגן דעם אפענעם באלאנס פון '+balance+'. ביטע פארבינדט זיך מיט אונז וועגן באצאלונג אדער פראגעס. א דאנק.';
  const modal=document.createElement('div');modal.className='modalbg show';
  const panel=document.createElement('div');panel.className='modal';
  const title=document.createElement('h2');title.textContent='Send a message';
- const note=document.createElement('p');note.className='muted small';note.textContent='Review the message before sending. Your email or messaging application will open to complete sending.';
+ const note=document.createElement('p');note.className='muted small';note.textContent='Choose English or American Yiddish, review the message, then open your email or text application to send.';
  const type=document.createElement('select');type.innerHTML='<option value="email">Email</option><option value="text">Text</option>';
- const area=document.createElement('textarea');area.rows=10;area.style.width='100%';area.value=body;
- type.value=preferredType==='text'?'text':'email';area.value=type.value==='text'?textBody:body;type.onchange=()=>{area.value=type.value==='text'?textBody:body};
+ const language=document.createElement('select');language.innerHTML='<option value="en">English</option><option value="yi">American Yiddish · אידיש</option>';
+ const area=document.createElement('textarea');area.rows=10;area.style.width='100%';
+ type.value=preferredType==='text'?'text':'email';
+ const update=()=>{const yi=language.value==='yi';area.value=type.value==='text'?(yi?yiddishText:textBody):(yi?yiddishEmail:body);area.dir=yi?'rtl':'ltr';area.lang=yi?'yi':'en'};
+ type.onchange=update;language.onchange=update;update();
  const actions=document.createElement('div');actions.className='modalactions';
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>modal.remove();
  const copy=document.createElement('button');copy.className='light';copy.textContent='Copy';copy.onclick=async()=>{try{await navigator.clipboard.writeText(area.value);copy.textContent='Copied'}catch(e){area.select();alert('Select and copy the message.')}};
@@ -679,13 +684,13 @@ function rfDraftMessage(id,preferredType){
  send.onclick=()=>{
   if(type.value==='email'){
    if(!p.email){alert('Add the customer email address first.');return}
-   window.location.href='mailto:'+encodeURIComponent(p.email)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(area.value);
+   window.location.href='mailto:'+encodeURIComponent(p.email)+'?subject='+encodeURIComponent(language.value==='yi'?'וועגן אייער קאנטע - '+company:subject)+'&body='+encodeURIComponent(area.value);
   }else{
    const number=String(p.phone||'').replace(/[^0-9+]/g,'');if(!number){alert('Add the customer phone number first.');return}
    window.location.href='sms:'+number+'?body='+encodeURIComponent(area.value);
   }
  };
- actions.append(close,copy,send);panel.append(title,note,type,area,actions);modal.append(panel);document.body.append(modal);
+ actions.append(close,copy,send);panel.append(title,note,type,language,area,actions);modal.append(panel);document.body.append(modal);
 }
 
 function rfQuickSearch(){
