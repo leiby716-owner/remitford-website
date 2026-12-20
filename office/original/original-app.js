@@ -764,7 +764,7 @@ function rfDraftMessage(id,preferredType){
  note.textContent=copied?'Message copied. In Google Voice, choose '+number+', paste the message and press Send. It has NOT been sent yet.':'Google Voice opened. Copy the selected message, choose '+number+', paste it and press Send there. It has NOT been sent yet.';
  if(!popup)note.textContent+=' Allow pop-ups for Remitford to open Google Voice.';
  };
- const call=document.createElement('button');call.className='light';call.textContent='Call';call.onclick=()=>{const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add a customer phone number first.');window.open('https://voice.google.com/u/0/calls','remitfordGoogleVoice');note.textContent='Dial '+number+' in Google Voice. No call has been placed by Remitford.';};
+ const call=document.createElement('button');call.className='light';call.textContent='Call';call.onclick=()=>{const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add a customer phone number first.');window.open('https://voice.google.com/u/0/calls?a=nc,'+encodeURIComponent(number.startsWith('+')?number:(number.length===10?'+1'+number:'+'+number)),'remitfordGoogleVoice');note.textContent='Google Voice call screen opened for '+number+'. Confirm the call in Google Voice.';};
  actions.append(close,send,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
 }
 
