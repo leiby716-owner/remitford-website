@@ -610,8 +610,34 @@ let pending=false;function decorate(){pending=false;for(const a of document.quer
 
 window.rfVoiceWindow=url=>window.open(url,'RemitfordGoogleVoice');
 window.rfOneClickUpdate=()=>location.reload();
-(function(){let bar=document.createElement('div');bar.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#142c44;color:white;padding:8px 16px;z-index:99999;font:13px Arial';let msg=document.createTextNode('Connected to shared online records');bar.append(msg);let b=document.createElement('button');b.textContent='Refresh shared records';b.style.marginLeft='15px';b.onclick=()=>{if(confirm('Refresh shared records? Unsaved edits will be lost.'))location.reload()};bar.append(b);document.body.append(bar);document.body.style.paddingBottom='45px';setInterval(async()=>{try{let x=await rfCloudRefresh();msg.textContent=window.rfCloudWriteFailed?'Last save failed — reload before making more changes.':x.revision!==window.rfRevision?'New changes available — refresh when finished editing.':'Connected to shared online records'}catch(e){msg.textContent='Online connection unavailable — do not enter payments until reconnected.'}},15000)})();
-
+(function(){
+ let bar=document.createElement('div');
+ bar.style.cssText='position:fixed;bottom:12px;right:14px;background:#142c44;color:white;padding:8px 12px;border-radius:10px;box-shadow:0 4px 16px #142c4440;z-index:99999;font:12px Arial;display:flex;align-items:center;gap:10px;max-width:95vw';
+ let dot=document.createElement('span');dot.textContent='●';dot.style.color='#7be1ad';
+ let msg=document.createElement('span');msg.textContent='Online';
+ let btn=document.createElement('button');btn.textContent='Refresh';btn.title='Load the latest shared records';btn.style.cssText='background:#355774;border:0;border-radius:6px;color:white;padding:5px 9px;cursor:pointer';
+ btn.onclick=()=>{if(confirm('Refresh now? Unsaved edits will be lost.'))location.reload()};
+ bar.append(dot,msg,btn);document.body.append(bar);
+ let lastInteraction=Date.now(),pendingRevision=null;
+ ['pointerdown','keydown','input'].forEach(ev=>document.addEventListener(ev,()=>lastInteraction=Date.now(),{passive:true}));
+ function safeToReload(){
+  const el=document.activeElement,editing=el&&['INPUT','TEXTAREA','SELECT'].includes(el.tagName);
+  const modal=document.querySelector('.modalbg.show,[role="dialog"][aria-modal="true"]');
+  return !editing&&!modal&&Date.now()-lastInteraction>45000&&!window.rfCloudWriteFailed;
+ }
+ setInterval(async()=>{
+  try{
+   const x=await rfCloudRefresh();
+   if(window.rfCloudWriteFailed){msg.textContent='Save failed';dot.style.color='#ffb2b2';btn.hidden=false;return}
+   if(x.revision!==window.rfRevision){
+    pendingRevision=x.revision;
+    if(safeToReload()){location.reload();return}
+    msg.textContent='Updates ready';dot.style.color='#ffdb8a';btn.hidden=false;
+   }else{pendingRevision=null;msg.textContent='Online';dot.style.color='#7be1ad';btn.hidden=true}
+  }catch(e){msg.textContent='Offline — changes unavailable';dot.style.color='#ffb2b2';btn.hidden=false}
+ },15000);
+ btn.hidden=true;
+})();
 
 
 const rfProviders=['DonorFuse','QuickBooks Online','Square','Clover','Xero','FreshBooks','Zoho Books','Stripe','Shopify','Sage','Custom / Other'];
