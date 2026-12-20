@@ -672,11 +672,11 @@ function rfDraftMessage(id,preferredType){
  const blocked=!!w.hold||smart.flag==='Disputed'||smart.flag==='Do Not Contact';
  const contextEn=last?'Our last recorded contact ('+String(last.date||'')+') was marked '+String(last.result||'')+'. ':'';
  const promiseEn=w.promise&&nextDate?'Our records show a payment was promised for '+nextDate+'. ':'';
- const contextYi=last?'אין אונזערע נאטיצן איז פארשריבן אן אקציע פון '+String(last.date||'')+'. ':'';
- const promiseYi=w.promise&&nextDate?'לויט אונזערע נאטיצן האט מען צוגעזאגט צו באצאלן ביז '+nextDate+'. ':'';
+ const contextYi=last?'מיר האבן געהאט א פארשריבענע נאכפאלגונג דעם '+String(last.date||'')+'. ':'';
+ const promiseYi=w.promise&&nextDate?'מיר האבן זיך געהאט אפגערעדט וועגן א באצאלונג ביז '+nextDate+'. ':'';
  const yiGreeting='א גוטן '+(p.contact||p.customer||'')+',';
- const yiddishEmail=yiGreeting+'\n\nמיר שרייבן אייך וועגן דעם אפענעם באלאנס פון '+balance+' ביי '+company+'. '+contextYi+promiseYi+'מיר וואלטן געוואלט וויסן ווען מיר קענען ערווארטן די באצאלונג. אויב איר האט שוין באצאלט, אדער איר האט סיי וועלכע פראגע וועגן דעם חשבון, ביטע לאזט אונז וויסן, וועלן מיר עס נאכקוקן.\n\nא דאנק פאר אייער מיטארבעט,\n'+company;
- const yiddishText=yiGreeting+' מיר שרייבן אייך וועגן דעם אפענעם באלאנס פון '+balance+' ביי '+company+'. '+contextYi+promiseYi+'קענט איר אונז ביטע לאזן וויסן ווען מיר קענען ערווארטן די באצאלונג? אויב איר האט שוין באצאלט, ביטע מעלדט אונז. א דאנק.';
+ const yiddishEmail=yiGreeting+'\n\nמיר ווילן זיך נאר נאכפרעגן וועגן דעם באלאנס פון '+balance+' ביי '+company+'. '+contextYi+promiseYi+'קענט איר אונז ביטע לאזן וויסן ווען עס וועט אייך זיין מעגליך צו באצאלן? אויב איר האט שוין באצאלט, אדער עפעס איז נישט קלאר, לאזט אונז וויסן. מיר וועלן עס גערן נאכקוקן.\n\nא גרויסן דאנק,\n'+company;
+ const yiddishText=yiGreeting+' מיר שרייבן אייך וועגן דעם אפענעם באלאנס פון '+balance+' ביי '+company+'. '+contextYi+promiseYi+'קענט איר אונז ביטע לאזן וויסן ווען עס וועט אייך זיין מעגליך צו באצאלן? אויב איר האט שוין באצאלט, לאזט אונז וויסן. א גרויסן דאנק!';
  const modal=document.createElement('div');modal.className='modalbg show';
  const panel=document.createElement('div');panel.className='modal';
  const title=document.createElement('h2');title.textContent='Send a message';
