@@ -755,6 +755,8 @@ function rfDraftMessage(id,preferredType){
  const actions=document.createElement('div');actions.className='modalactions';
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>modal.remove();
  const copy=document.createElement('button');copy.className='light';copy.textContent='Copy';copy.onclick=async()=>{try{await navigator.clipboard.writeText(area.value);copy.textContent='Copied'}catch(e){area.select();alert('Select and copy the message.')}};
+ const voice=document.createElement('button');voice.className='light';voice.textContent='Open Google Voice';voice.onclick=async()=>{if(type.value!=='text'){alert('Choose Text first.');return}const number=String(recipient.value||'').replace(/[^0-9+]/g,'');if(!number){alert('Enter a customer phone number.');return}try{await navigator.clipboard.writeText(area.value)}catch(e){}window.open('https://voice.google.com/u/0/messages','remitfordGoogleVoice');note.textContent='Message prepared. Google Voice opened in the same reusable window. Paste the message and send it there. Remitford has not sent it.';};
+ const call=document.createElement('button');call.className='light';call.textContent='Call with Google Voice';call.onclick=()=>{const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number){alert('Add a customer phone number first.');return}window.open('https://voice.google.com/u/0/calls','remitfordGoogleVoice');note.textContent='Google Voice opened in the same reusable window. Dial '+number+' there. Remitford cannot initiate the Google Voice call itself.';};
  const send=document.createElement('button');send.className='primary';send.textContent='Send';
  send.onclick=()=>{if(blocked){alert('This account is on hold or disputed. Review before contacting the customer.');return}
   if(type.value==='email'){
@@ -765,7 +767,7 @@ function rfDraftMessage(id,preferredType){
    window.location.href='sms:'+number+'?body='+encodeURIComponent(area.value);
   }
  };
- actions.append(close,copy,send);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
+ actions.append(close,copy,send,voice,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
 }
 
 function rfQuickSearch(){
