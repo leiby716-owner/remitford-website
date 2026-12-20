@@ -630,7 +630,7 @@ function rfWorkerRows(records,q){
 }
 function rfWorkerDetails(id){
  const rr=accountRows(id),p=rr[0],el=document.getElementById('rfWorkerDetails');if(!p||!el)return;
- const fields=[['Account',p.account],['Phone',p.phone],['Other phone',p.phone2],['Email',p.email],['Address',p.address],['Notes',p.accountNotes],['Next follow-up',rr.map(x=>x.nextCall).filter(Boolean).sort()[0]]; 
+ const fields=[['Account',p.account],['Phone',p.phone],['Other phone',p.phone2],['Email',p.email],['Address',p.address],['Notes',p.accountNotes],['Next follow-up',rr.map(x=>x.nextCall).filter(Boolean).sort()[0]]]; 
  el.innerHTML='<div class="card"><h2>'+esc(p.customer)+'</h2><p class="muted">'+esc(stName(p.storeId))+' · Read-only account details</p><div class="grid2">'+fields.filter(x=>x[1]).map(([k,v])=>'<div><b>'+esc(k)+':</b> '+esc(v)+'</div>').join('')+'</div><h3>Invoices and activity</h3><div class="tablewrap"><table><thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th>Amount</th><th>Paid</th><th>Status</th><th>Notes / Last call</th></tr></thead><tbody>'+rr.map(x=>'<tr><td>'+esc(x.invoice||'—')+'</td><td>'+esc(x.invoiceDate||x.date||'—')+'</td><td>'+esc(x.dueDate||'—')+'</td><td>'+money(x.owed)+'</td><td>'+money(x.paid)+'</td><td>'+esc(x.status||'')+'</td><td>'+esc([x.notes,x.lastCall,x.callNotes].filter(Boolean).join(' · '))+'</td></tr>').join('')+'</tbody></table></div></div>';
  el.scrollIntoView({behavior:'smooth',block:'start'});
 }
