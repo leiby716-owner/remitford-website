@@ -755,19 +755,17 @@ function rfDraftMessage(id,preferredType){
  const actions=document.createElement('div');actions.className='modalactions';
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>modal.remove();
  const copy=document.createElement('button');copy.className='light';copy.textContent='Copy';copy.onclick=async()=>{try{await navigator.clipboard.writeText(area.value);copy.textContent='Copied'}catch(e){area.select();alert('Select and copy the message.')}};
- const voice=document.createElement('button');voice.className='light';voice.textContent='Open Google Voice';voice.onclick=async()=>{if(type.value!=='text'){alert('Choose Text first.');return}const number=String(recipient.value||'').replace(/[^0-9+]/g,'');if(!number){alert('Enter a customer phone number.');return}try{await navigator.clipboard.writeText(area.value)}catch(e){}window.open('https://voice.google.com/u/0/messages','remitfordGoogleVoice');note.textContent='Message prepared. Google Voice opened in the same reusable window. Paste the message and send it there. Remitford has not sent it.';};
- const call=document.createElement('button');call.className='light';call.textContent='Call with Google Voice';call.onclick=()=>{const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number){alert('Add a customer phone number first.');return}window.open('https://voice.google.com/u/0/calls','remitfordGoogleVoice');note.textContent='Google Voice opened in the same reusable window. Dial '+number+' there. Remitford cannot initiate the Google Voice call itself.';};
  const send=document.createElement('button');send.className='primary';send.textContent='Send';
- send.onclick=()=>{if(blocked){alert('This account is on hold or disputed. Review before contacting the customer.');return}
-  if(type.value==='email'){
-   if(!recipient.value.trim()){alert('Enter the customer email address first.');return}
-   window.location.href='mailto:'+encodeURIComponent(recipient.value.trim())+'?subject='+encodeURIComponent(language.value==='yi'?'וועגן אייער קאנטע - '+company:subject)+'&body='+encodeURIComponent(area.value);
-  }else{
-   const number=String(recipient.value||'').replace(/[^0-9+]/g,'');if(!number){alert('Add the customer phone number first.');return}
-   window.location.href='sms:'+number+'?body='+encodeURIComponent(area.value);
-  }
+ send.onclick=async()=>{if(blocked){alert('This account is on hold or disputed. Review before contacting the customer.');return}
+ if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');window.location.href='mailto:'+encodeURIComponent(recipient.value.trim())+'?subject='+encodeURIComponent(language.value==='yi'?'וועגן אייער קאנטע - '+company:subject)+'&body='+encodeURIComponent(area.value);return}
+ const number=String(recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add the customer phone number first.');
+ const popup=window.open('https://voice.google.com/u/0/messages','remitfordGoogleVoice');let copied=false;
+ try{await navigator.clipboard.writeText(area.value);copied=true}catch(e){area.focus();area.select();}
+ note.textContent=copied?'Message copied. In Google Voice, choose '+number+', paste the message and press Send. It has NOT been sent yet.':'Google Voice opened. Copy the selected message, choose '+number+', paste it and press Send there. It has NOT been sent yet.';
+ if(!popup)note.textContent+=' Allow pop-ups for Remitford to open Google Voice.';
  };
- actions.append(close,copy,send,voice,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
+ const call=document.createElement('button');call.className='light';call.textContent='Call';call.onclick=()=>{const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add a customer phone number first.');window.open('https://voice.google.com/u/0/calls','remitfordGoogleVoice');note.textContent='Dial '+number+' in Google Voice. No call has been placed by Remitford.';};
+ actions.append(close,send,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
 }
 
 function rfQuickSearch(){
