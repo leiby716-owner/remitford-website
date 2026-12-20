@@ -665,8 +665,18 @@ function rfDraftMessage(id,preferredType){
  const subject='Account follow-up - '+company;
  const body=greeting+'\n\nWe are following up regarding the outstanding balance of '+balance+' on your account with '+company+'. Please contact us to discuss payment or let us know if any information needs review.\n\nThank you,\n'+company;
  const textBody=greeting+' This is '+company+' following up regarding your outstanding balance of '+balance+'. Please contact us with questions or to discuss payment. Thank you.';
- const yiddishEmail='א גוטן '+(p.contact||p.customer||'')+',\\n\\nמיר שרייבן אייך וועגן דעם אפענעם באלאנס פון '+balance+' אויף אייער קאנטע ביי '+company+'. ביטע פארבינדט זיך מיט אונז צו רעדן וועגן באצאלונג. אויב איר האט פראגעס אדער איר האלט אז עפעס שטימט נישט, לאזט אונז וויסן כדי מיר זאלן עס קענען איבערקוקן.\\n\\nא דאנק,\\n'+company;
- const yiddishText='א גוטן '+(p.contact||p.customer||'')+', דאס איז '+company+'. מיר שרייבן וועגן דעם אפענעם באלאנס פון '+balance+'. ביטע פארבינדט זיך מיט אונז וועגן באצאלונג אדער פראגעס. א דאנק.';
+ const w=rr.find(x=>x.workflow)?.workflow||{},history=(w.history||[]).slice(-4),smart=smartMeta(rr);
+ const last=history.length?history[history.length-1]:null;
+ const lastNote=String(last?.note||smart.notes?.slice(-1)[0]?.note||'').trim().slice(0,500);
+ const nextDate=w.due||rr.map(x=>x.nextCall).filter(Boolean).sort()[0]||'';
+ const blocked=!!w.hold||smart.flag==='Disputed'||smart.flag==='Do Not Contact';
+ const contextEn=last?'Our last recorded contact ('+String(last.date||'')+') was marked '+String(last.result||'')+'. ':'';
+ const promiseEn=w.promise&&nextDate?'Our records show a payment was promised for '+nextDate+'. ':'';
+ const contextYi=last?'לויט אונזערע נאטיצן איז דער לעצטער קאנטאקט געווען דעם '+String(last.date||'')+'. ':'';
+ const promiseYi=w.promise&&nextDate?'לויט אונזערע נאטיצן איז צוגעזאגט געווארן א באצאלונג אויף '+nextDate+'. ':'';
+ const yiGreeting='א גוטן '+(p.contact||p.customer||'')+',';
+ const yiddishEmail=yiGreeting+'\n\nמיר ווענדן זיך צו אייך בנוגע דעם אויסשטייענדיקן באלאנס פון '+balance+' ביי '+company+'. '+contextYi+promiseYi+'ביטע לאזט אונז וויסן ווען מיר קענען ערווארטן די באצאלונג. אויב איר האט שוין באצאלט, אדער אויב ס׳איז דא א פראגע וועגן דעם חשבון, ביטע מעלדט אונז כדי מיר זאלן דאס קענען נאכקוקן.\n\nמיט דאנק,\n'+company;
+ const yiddishText=yiGreeting+' מיר ווענדן זיך צו אייך וועגן דעם אויסשטייענדיקן באלאנס פון '+balance+' ביי '+company+'. '+contextYi+promiseYi+'ביטע לאזט אונז וויסן וועגן דער באצאלונג, אדער אויב איר האט א פראגע. א דאנק.';
  const modal=document.createElement('div');modal.className='modalbg show';
  const panel=document.createElement('div');panel.className='modal';
  const title=document.createElement('h2');title.textContent='Send a message';
@@ -676,12 +686,12 @@ function rfDraftMessage(id,preferredType){
  const area=document.createElement('textarea');area.rows=10;area.style.width='100%';
  type.value=preferredType==='text'?'text':'email';
  const update=()=>{const yi=language.value==='yi';area.value=type.value==='text'?(yi?yiddishText:textBody):(yi?yiddishEmail:body);area.dir=yi?'rtl':'ltr';area.lang=yi?'yi':'en'};
- type.onchange=update;language.onchange=update;update();
+ type.onchange=update;language.onchange=update;update();if(blocked){note.textContent='Account is marked disputed or on hold. Review the account before contacting the customer.';}
  const actions=document.createElement('div');actions.className='modalactions';
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>modal.remove();
  const copy=document.createElement('button');copy.className='light';copy.textContent='Copy';copy.onclick=async()=>{try{await navigator.clipboard.writeText(area.value);copy.textContent='Copied'}catch(e){area.select();alert('Select and copy the message.')}};
  const send=document.createElement('button');send.className='primary';send.textContent='Send';
- send.onclick=()=>{
+ send.onclick=()=>{if(blocked){alert('This account is on hold or disputed. Review before contacting the customer.');return}
   if(type.value==='email'){
    if(!p.email){alert('Add the customer email address first.');return}
    window.location.href='mailto:'+encodeURIComponent(p.email)+'?subject='+encodeURIComponent(language.value==='yi'?'וועגן אייער קאנטע - '+company:subject)+'&body='+encodeURIComponent(area.value);
