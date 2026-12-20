@@ -183,7 +183,7 @@ function createPrintInvoice(id){
 }
 function createPrintStatement(id){
   const rr=accountRows(id);if(!rr.length)return;
-  const p=rr[0],invoices=accountInvoices(rr);
+  const p=rr[0],invoices=accountInvoices(rr),client=store(p.storeId)||{};
   const total=invoices.reduce((a,x)=>a+x.balance,0);
   const invRows=invoices.map(x=>`<tr><td>${esc(x.invoice)}</td><td>${esc(x.invoiceDate)}</td><td class="r">${money(x.original)}</td><td class="r">${money(x.paid)}</td><td class="r">${money(x.balance)}</td></tr>`).join('');
   const payments=rr.filter(x=>num(x.paid)!==0).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
@@ -191,7 +191,7 @@ function createPrintStatement(id){
   const rows=`<div class="meta"><b>Customer:</b> ${esc(p.customer)}<br><b>Store / Creditor:</b> ${esc(stName(p.storeId))}<br><b>Account Number:</b> ${esc(p.account||'—')}<br><b>Address:</b> ${esc(p.address||'')}<br><b>Statement Date:</b> ${esc(today())}</div>
   <h2>Invoice Summary</h2><table><thead><tr><th>Original Invoice #</th><th>Invoice Date</th><th class="r">Original Amount</th><th class="r">Payments Applied</th><th class="r">Remaining Balance</th></tr></thead><tbody>${invRows}</tbody></table>
   <h2>Payment History</h2><table><thead><tr><th>Payment Date</th><th>Invoice #</th><th>Method</th><th>Reference</th><th>Status</th><th class="r">Amount</th></tr></thead><tbody>${paymentRows}</tbody></table>
-  <div class="total">TOTAL REMAINING BALANCE: ${money(total)}</div>`;
+  <div class="total">TOTAL REMAINING BALANCE: ${money(total)}</div>${client.rfPaymentName?`<div class="meta"><h2>How to Pay</h2><b>${esc(client.rfPaymentName)}</b><p>${esc(client.rfPaymentInstructions||'Contact the company for payment details.')}</p>${client.rfPaymentUrl?`<p><a href="${esc(client.rfPaymentUrl)}">Open secure payment page</a></p>`:''}</div>`:''}`;
   printAccountDocument('Complete Account Statement',`Customer: ${p.customer} · Store: ${stName(p.storeId)}`,rows,'Statement shows original invoice amounts, recorded payments and remaining balances. Only payments marked Cleared are applied to the remaining balance.',p.storeId);
 }
 
