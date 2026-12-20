@@ -7,18 +7,18 @@ const KEY='remitford-mini-v1';const EMPTY={stores:[],payments:[],checks:[],docum
 function load(){let x=rfRequest('GET');window.rfRevision=x.revision;return sanitize(x.data)}
 function rfRequest(method,data){return window.rfCloudRecords(method,data)}
 function sanitize(x){for(let k of Object.keys(EMPTY))if(!Array.isArray(x[k]))x[k]=[];return x}
-function save(){try{let r=rfRequest('PUT',{revision:window.rfRevision,data:db});window.rfRevision=r.revision;return true}catch(e){alert('NOT SAVED: '+e.message);return false}}
+function save(){if(window.rfReadOnly){alert('Read-only access: changes are not permitted.');return false}try{let r=rfRequest('PUT',{revision:window.rfRevision,data:db});window.rfRevision=r.revision;return true}catch(e){alert('NOT SAVED: '+e.message);return false}}
 const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));const money=n=>(Number(n)||0).toLocaleString('en-US',{style:'currency',currency:'USD'});const num=x=>Number(x)||0;const uid=()=>String(Date.now())+'-'+Math.random().toString(36).slice(2,8);const store=id=>db.stores.find(s=>s.id===String(id));const stName=id=>store(id)?.name||('Store '+id);const cleared=x=>String(x||'').toLowerCase()==='cleared';
 const statusPill=x=>`<span class="pill ${cleared(x)?'good':/return|fail|void/i.test(x)?'bad':'warn'}">${esc(x||'Pending')}</span>`;
 const menu=[['dashboard','◫ Dashboard'],['stores','▤ Stores & Customers'],['payments','＄ Payments'],['checks','✓ Checks & Payouts'],['calls','☎ My Work Today'],['settings','⚙ Backup & Import']];
-function switchPage(p,s){page=p;if(s)activeStore=s;search='';filter='all';render()}
+function switchPage(p,s){if(window.rfReadOnly&&['settings','updates','manageusers'].includes(p))return;page=p;if(s)activeStore=s;search='';filter='all';render()}
 function totals(){let t={collected:0,commission:0,client:0,checksClient:0,checksCommission:0,pending:0};for(let p of db.payments){if(cleared(p.status)){t.collected+=num(p.paid);let pct=num(store(p.storeId)?.commission)/100;t.commission+=num(p.paid)*pct;t.client+=num(p.paid)*(1-pct)}else if(/pending|issued/i.test(p.status))t.pending+=num(p.paid)}for(let c of db.checks)if(cleared(c.status)){if(c.type==='Client Payout')t.checksClient+=num(c.amount);if(c.type==='Remitford Commission')t.checksCommission+=num(c.amount)}return t}
 function owedForStore(sid){return [...accountGroups(db.payments.filter(p=>p.storeId===sid)).values()].reduce((n,r)=>n+accountBalance(r),0)}
 function balances(sid){let p=db.payments.filter(x=>x.storeId===sid&&cleared(x.status));let sum=p.reduce((a,x)=>a+num(x.paid),0),rate=num(store(sid)?.commission)/100;let a=db.checks.filter(x=>x.storeId===sid&&cleared(x.status));let payouts=a.filter(x=>x.type==='Client Payout').reduce((a,x)=>a+num(x.amount),0);let taken=a.filter(x=>x.type==='Remitford Commission').reduce((a,x)=>a+num(x.amount),0);return {collected:sum,commission:sum*rate,share:sum*(1-rate),payouts,taken,clientDue:sum*(1-rate)-payouts,commissionDue:sum*rate-taken,owed:owedForStore(sid)}}
 function calls(){let a=db.payments.filter(p=>p.customer&&p.nextCall);let map=new Map();for(let p of a){let key=p.storeId+'|'+(p.invoice||p.customer);if(!map.has(key)||map.get(key).nextCall>p.nextCall)map.set(key,p)}return [...map.values()].sort((a,b)=>a.nextCall.localeCompare(b.nextCall))}
 function setHeader(title,sub,actions=''){document.getElementById('pageTitle').textContent=title;document.getElementById('subtitle').textContent=sub;document.getElementById('topactions').innerHTML=actions;let brand=document.getElementById('storeBrandLogo'),st=store(activeStore);if(brand){brand.src='';brand.style.display='none';brand.alt='Store logo'}}
-function navRender(){document.getElementById('nav').innerHTML=menu.map(([p,l])=>`<button class="${page===p?'active':''}" onclick="switchPage('${p}')">${l}</button>`).join('')+'<button onclick="switchPage(\'manageusers\')">Manage Users</button><button onclick="rfOneClickUpdate()">Software Update</button>'}
-function render(){navRender();let html='';if(page==='dashboard')html=viewDashboard();if(page==='stores')html=viewStores();if(page==='payments')html=viewPayments();if(page==='checks')html=viewChecks();if(page==='calls')html=viewCalls();if(page==='documents')html=viewDocs();if(page==='settings')html=viewSettings();if(page==='updates')html=viewUpdates();document.getElementById('app').innerHTML=html}
+function navRender(){document.getElementById('nav').innerHTML=(window.rfReadOnly?menu.filter(([p])=>!['settings'].includes(p)):menu).map(([p,l])=>`<button class="${page===p?'active':''}" onclick="switchPage('${p}')">${l}</button>`).join('')+(window.rfReadOnly?'':'<button onclick="switchPage(\'manageusers\')">Manage Users</button><button onclick="rfOneClickUpdate()">Software Update</button>')}
+function render(){navRender();let html='';if(page==='dashboard')html=viewDashboard();if(page==='stores')html=viewStores();if(page==='payments')html=viewPayments();if(page==='checks')html=viewChecks();if(page==='calls')html=viewCalls();if(page==='documents')html=viewDocs();if(page==='settings')html=viewSettings();if(page==='updates')html=viewUpdates();document.getElementById('app').innerHTML=html;if(window.rfReadOnly)rfApplyViewerMode()}
 function metric(label,value,foot=''){return `<div class="metric"><small>${label}</small><strong>${value}</strong><em>${foot}</em></div>`}
 function viewDashboard(){setHeader('Dashboard','Collections, calls, and client settlements.',`<button class="gold" onclick="editPayment()">+ Record Payment</button>`);let t=totals(),due=calls().filter(p=>p.nextCall<=today()),outstanding=db.stores.reduce((sum,s)=>sum+owedForStore(s.id),0);let cards=db.stores.map(s=>{let b=balances(s.id);return `<tr><td><a href="#" onclick="switchPage('stores','${esc(s.id)}');return false"><b>${esc(s.name)}</b></a><div class="small muted">#${esc(s.id)}</div></td><td class="r"><b>${money(b.owed)}</b></td><td class="r">${money(b.collected)}</td><td class="r">${money(b.commission)}</td><td class="r">${money(b.share)}</td><td class="r">${money(b.clientDue)}</td><td class="r">${money(b.commissionDue)}</td></tr>`}).join('');return `<div class="metrics dashboard-metrics">${metric('Outstanding Customer Balances',money(outstanding),'Still to collect across all stores')}${metric('Cleared Collections',money(t.collected),'Across all stores')}${metric('Remitford Commission',money(t.commission),'Earned on cleared payments')}${metric('Client Payouts Due',money(t.client-t.checksClient),'After cleared payout checks')}${metric('Calls Due',String(due.length),'Today + overdue')}</div><div class="grid2"><div class="card"><h2>Stores · Money Summary</h2><div class="tablewrap"><table><thead><tr><th>Store</th><th class="r">Still to Collect</th><th class="r">Collected</th><th class="r">Commission</th><th class="r">Client Share</th><th class="r">Client Payout Due</th><th class="r">To Take</th></tr></thead><tbody>${cards}</tbody></table></div></div><div class="card"><h2>Today's Work</h2>${due.length?`<div class="tablewrap"><table><thead><tr><th>Customer</th><th>Store</th><th>Call Date</th><th></th></tr></thead><tbody>${due.slice(0,12).map(p=>`<tr><td><b>${esc(p.customer)}</b><div class="small muted">${rfVoicePhone(p.phone)}</div></td><td>${esc(stName(p.storeId))}</td><td>${p.nextCall<today()?'<span class="pill bad">Overdue</span>':'<span class="pill warn">Today</span>'}</td><td><button class="light mini" onclick="editCall('${esc(p.id)}')">Update</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No calls scheduled for today.</div>'}<button class="light" onclick="switchPage('calls')">View All Calls</button></div></div><div class="metrics dashboard-secondary">${metric('Commission Still to Take',money(t.commission-t.checksCommission))}${metric('Cleared Client Payouts',money(t.checksClient))}${metric('Checks Recorded',String(db.checks.length))}${metric('Payment Entries',String(db.payments.length))}</div><div class="footer">Figures use payments and checks marked Cleared. The app records transactions; it does not move money.</div>`}
 function viewStores(){if(activeStore&&!store(activeStore))activeStore='';if(!activeStore){setHeader('Stores & Customers','Open a store to see its customers, payments, and calls.',`<button class="gold" onclick="editStore()">+ Add Store</button>`);return `<div class="storegrid">${db.stores.map(s=>{let b=balances(s.id);return `<div class="storecard" onclick="switchPage('stores','${esc(s.id)}')"><div class="duo"><h3>${esc(s.name)}</h3><span class="pill">#${esc(s.id)}</span></div><p>${esc(s.contact||s.phone||'Store profile')}</p><div class="duo"><span>Collected: <b>${money(b.collected)}</b></span><span>Client due: <b>${money(b.clientDue)}</b></span></div><div class="progress"><div style="width:${b.collected+b.owed?Math.min(100,100*b.collected/(b.collected+b.owed)):0}%"></div></div></div>`}).join('')}</div>`}
@@ -604,4 +604,42 @@ let pending=false;function decorate(){pending=false;for(const a of document.quer
 window.rfVoiceWindow=url=>window.open(url,'RemitfordGoogleVoice');
 window.rfOneClickUpdate=()=>location.reload();
 (function(){let bar=document.createElement('div');bar.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#142c44;color:white;padding:8px 16px;z-index:99999;font:13px Arial';let msg=document.createTextNode('Connected to shared online records');bar.append(msg);let b=document.createElement('button');b.textContent='Refresh shared records';b.style.marginLeft='15px';b.onclick=()=>{if(confirm('Refresh shared records? Unsaved edits will be lost.'))location.reload()};bar.append(b);document.body.append(bar);document.body.style.paddingBottom='45px';setInterval(async()=>{try{let x=await rfCloudRefresh();msg.textContent=window.rfCloudWriteFailed?'Last save failed — reload before making more changes.':x.revision!==window.rfRevision?'New changes available — refresh when finished editing.':'Connected to shared online records'}catch(e){msg.textContent='Online connection unavailable — do not enter payments until reconnected.'}},15000)})();
+
+// Original Remitford: viewer mode keeps account information visible but prevents editing.
+function rfApplyViewerMode(){
+  const root=document.getElementById('app');
+  if(!root)return;
+  const denied=/^(?:add|new|edit|delete|remove|save|import|upload|merge|split|settle|record|create|update|change|manage|send|call|text|email|whatsapp|pay|process|apply|approve|reject|void|restore|clear|reset|backup|download backup|software update|settings|commission|collect|transfer)/i;
+  const allow=/^(?:view|open|show|details|history|close|back|search|filter|all|today|next|previous|refresh|print)$/i;
+  for(const btn of root.querySelectorAll('button,[role="button"],input[type="submit"],input[type="file"]')){
+    const label=(btn.textContent||btn.value||btn.getAttribute('aria-label')||'').trim();
+    const action=(btn.getAttribute('onclick')||'');
+    if(btn.matches('input[type="file"]')||denied.test(label)||/\b(?:edit|delete|remove|save|import|upload|merge|split|send|record|manage|settle|create|add|approve|reject|void|restore)\w*\s*\(/i.test(action)){
+      if(!allow.test(label))btn.hidden=true;
+    }
+  }
+  for(const el of document.querySelectorAll('#topactions button'))el.hidden=true;
+  if(!document.getElementById('rfViewerBanner')){
+    const bar=document.createElement('div');bar.id='rfViewerBanner';bar.className='card';
+    bar.innerHTML='<strong>Read-only access</strong> — View your authorized accounts, payments, notes and updates. <button type="button" id="rfViewerRefresh">Refresh updates</button>';
+    root.prepend(bar);
+    bar.querySelector('#rfViewerRefresh').onclick=rfViewerRefresh;
+  }
+}
+function rfViewerRefresh(){
+  if(!window.rfReadOnly)return;
+  try{db=load();render()}catch(e){alert('Could not refresh: '+e.message)}
+}
+if(window.rfReadOnly){
+  document.addEventListener('click',e=>{
+    const el=e.target.closest('button,a,[role="button"]');if(!el)return;
+    if(el.id==='rfViewerRefresh')return;
+    const action=el.getAttribute('onclick')||'';
+    if(/\b(?:edit|delete|remove|save|import|upload|merge|split|send|record|manage|settle|create|add|approve|reject|void|restore)\w*\s*\(/i.test(action)){
+      e.preventDefault();e.stopImmediatePropagation();
+    }
+  },true);
+  setInterval(()=>{if(!document.hidden&&!document.querySelector('.modalbg[style*="flex"]'))rfViewerRefresh()},60000);
+}
+
 window.rfCloudAppReady=true;
