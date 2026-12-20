@@ -696,15 +696,35 @@ function rfQuickSearch(){
  out.innerHTML=found.length?'<div class="tablewrap"><table><thead><tr><th>Customer</th><th>Client</th><th>Balance</th><th></th></tr></thead><tbody>'+found.map(rr=>'<tr><td>'+esc(rr[0].customer)+'</td><td>'+esc(stName(rr[0].storeId))+'</td><td>'+money(accountBalance(rr))+'</td><td><button class="light mini" data-rf-open="'+esc(rr[0].id)+'">Open Account</button></td></tr>').join('')+'</tbody></table></div>':'<p>No matching accounts.</p>';
  out.querySelectorAll('[data-rf-open]').forEach(btn=>btn.onclick=()=>{const p=db.payments.find(x=>x.id===btn.dataset.rfOpen);if(!p)return;switchPage('stores',p.storeId);if(typeof openCustomer==='function')openCustomer(p.id)});
 }
+
+function rfCommandCenter(){
+ const now=today(),items=[];
+ for(const st of db.stores){
+  for(const rr of accountGroups(db.payments.filter(p=>p.storeId===st.id)).values()){
+   const p=rr[0],balance=accountBalance(rr);if(balance<=0)continue;
+   const due=rr.map(x=>x.nextCall).filter(Boolean).sort()[0]||'';
+   const oldest=accountInvoices(rr).filter(x=>x.balance>0).map(x=>x.invoiceDate).filter(Boolean).sort()[0]||'';
+   const days=oldest?Math.max(0,Math.floor((Date.parse(now)-Date.parse(oldest))/86400000)):0;
+   const priority=due&&due<now?0:due&&due<=now?1:days>=90?2:days>=30?3:4;
+   const reason=priority===0?'Overdue follow-up':priority===1?'Follow-up due':priority===2?'Older unpaid balance':priority===3?'Aging balance':'Outstanding';
+   items.push({p,balance,due,priority,reason});
+  }
+ }
+ items.sort((a,b)=>a.priority-b.priority||b.balance-a.balance);
+ const rows=items.slice(0,12).map(x=>'<tr><td><b>'+esc(x.p.customer||'Account')+'</b><div class="small muted">'+esc(stName(x.p.storeId))+'</div></td><td>'+esc(x.reason)+'</td><td class="r">'+money(x.balance)+'</td><td>'+esc(x.due||'—')+'</td><td><button class="light mini" data-rf-today="'+esc(x.p.id)+'">Open</button></td></tr>').join('');
+ const keys=new Map();for(const p of db.payments){if(!p.invoice)continue;const k=String(p.storeId)+'|'+String(p.invoice).trim().toLowerCase();keys.set(k,(keys.get(k)||0)+1)}
+ const duplicates=[...keys.values()].filter(n=>n>1).length;
+ return '<div class="card rf-command"><div class="duo"><div><h2>Collections Command Center</h2><p class="muted small">Accounts prioritized by follow-up dates and outstanding balances.</p></div></div>'
+ +'<p><b>'+items.length+'</b> outstanding accounts · <b>'+items.filter(x=>x.priority<=1).length+'</b> follow-ups due</p>'
+ +(rows?'<div class="tablewrap"><table><thead><tr><th>Account</th><th>Priority</th><th class="r">Balance</th><th>Follow-up</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="muted">No outstanding accounts.</p>')
+ +'<details><summary>Data review</summary><p class="muted small">'+duplicates+' repeated invoice numbers within the same client. Multiple payments on one invoice may be valid; review before merging. No records changed.</p></details></div>';
+}
 function rfSimpleHome(){
  const t=totals(),due=calls().filter(p=>p.nextCall<=today()),outstanding=db.stores.reduce((sum,s)=>sum+owedForStore(s.id),0);
- const advanced=viewDashboard();setHeader('Home','Find an account or choose a task from the left.','');
- const dueRows=due.slice(0,8).map(p=>'<tr><td>'+esc(p.customer||'Account')+'</td><td>'+esc(stName(p.storeId))+'</td><td>'+esc(p.nextCall||'')+'</td><td><button class="light mini" data-rf-today="'+esc(p.id)+'">Open</button></td></tr>').join('');
- const todayList=dueRows?'<div class="tablewrap"><table><thead><tr><th>Account</th><th>Client</th><th>Due</th><th></th></tr></thead><tbody>'+dueRows+'</tbody></table></div>':'';
- const anomalies=db.payments.filter(p=>num(p.paid)<0||(!p.storeId)||(!p.customer)).length;
- const quality='<details class="rf-home-advanced"><summary>Account checks'+(anomalies?' ('+anomalies+' to review)':'')+'</summary><p class="muted small">'+(anomalies?anomalies+' records may need review because of missing customer/store or negative payment values. Review carefully; credits can legitimately be negative.':'No obvious missing-customer/store or negative-payment flags found. This is a basic check, not a full reconciliation.')+'</p></details>';
- return '<div class="metrics rf-home-metrics">'+metric('Outstanding',money(outstanding))+metric('Collected',money(t.collected))+metric('Follow-ups due',String(due.length))+metric('Clients',String(db.stores.length))+'</div><div class="card rf-home-next"><div class="duo"><div><h2>Today’s work</h2><p class="muted small">See what needs attention without opening every account.</p></div><button class="light" onclick="switchPage(\'calls\')">View Follow-ups</button></div>'+(due.length?'<p><b>'+due.length+'</b> scheduled follow-up(s) due.</p>':'<p class="muted">No follow-ups due today.</p>') +todayList+'</div>'+quality+'<details class="rf-home-advanced"><summary>Detailed reports and financial dashboard</summary>'+advanced+'</details>';
+ const advanced=viewDashboard();setHeader('Home','Your work, organized.','');
+ return '<div class="metrics rf-home-metrics">'+metric('Outstanding',money(outstanding))+metric('Collected',money(t.collected))+metric('Follow-ups due',String(due.length))+metric('Clients',String(db.stores.length))+'</div>'+rfCommandCenter()+'<details class="rf-home-advanced"><summary>Detailed reports and financial dashboard</summary>'+advanced+'</details>';
 }
+
 function rfQuickHome(){
  return '<div class="card"><div class="duo"><div><h2>Find Any Account</h2><p class="muted small">One search across all your client businesses.</p></div><button class="light" onclick="switchPage(\'connections\')">Client Connections</button></div><input id="rfQuickSearch" placeholder="Search customer, invoice, account or phone" aria-label="Find any account" oninput="rfQuickSearch()" style="width:100%;max-width:720px;padding:12px"><div id="rfQuickResults"><p class="muted small">Type to find an account.</p></div></div>';
 }
