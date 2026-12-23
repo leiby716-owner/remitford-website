@@ -912,7 +912,7 @@ function rfStoreEmailSettings(sid){
  const sharedLabel=document.createElement('label');sharedLabel.style.cssText='display:flex;gap:9px;align-items:center;margin:12px 0';sharedLabel.append(shared,document.createTextNode('This mailbox is shared by multiple companies'));panel.append(sharedLabel);
  add('Company routing addresses / domains (for future matching)',routing);panel.append(status);
  const saveBtn=document.createElement('button');saveBtn.className='primary';saveBtn.textContent='Save email preferences';saveBtn.onclick=()=>{
-  const email=address.value.trim();if(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){address.setCustomValidity('Enter a valid email address');address.reportValidity();address.setCustomValidity('');return}
+  const email=address.value.trim();if(email&&(!email.includes('@')||!email.split('@')[1]?.includes('.')||email.includes(' '))){address.setCustomValidity('Enter a valid email address');address.reportValidity();address.setCustomValidity('');return}
   const old=[st.rfEmailProvider,st.rfEmailAddress,st.rfEmailImportMode,st.rfEmailShared,st.rfEmailRouting];
   st.rfEmailProvider=provider.value;st.rfEmailAddress=email;st.rfEmailImportMode=mode.value;st.rfEmailShared=shared.checked;st.rfEmailRouting=routing.value.trim();
   if(!save()){[st.rfEmailProvider,st.rfEmailAddress,st.rfEmailImportMode,st.rfEmailShared,st.rfEmailRouting]=old;return}
