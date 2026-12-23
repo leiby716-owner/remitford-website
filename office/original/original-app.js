@@ -870,75 +870,85 @@ function rfClientPayment(sid){
  panel.append(h,method,instructions,link,note,ok,cancel);bg.append(panel);document.body.append(bg);
 }
 
+
 function rfBulkImportAccounts(){
  if(window.rfReadOnly)return;
  const bg=document.createElement('div');bg.className='modalbg show';bg.style.cssText='display:flex;z-index:9999';
- const panel=document.createElement('div');panel.className='modal';panel.style.cssText='width:min(850px,96vw);max-height:90vh;overflow:auto';
- const h=document.createElement('h2');h.textContent='Import customer accounts & charges';
- const help=document.createElement('p');help.textContent='Upload CSV or Excel-exported CSV. Each row can be an invoice, payment, or credit. Preview and confirm before saving. Existing invoices are skipped.';
+ const panel=document.createElement('div');panel.className='modal';panel.style.cssText='width:min(880px,96vw);max-height:90vh;overflow:auto';
+ const h=document.createElement('h2');h.textContent='Import customer accounts, invoices & DonorFuse payments';
+ const help=document.createElement('p');help.textContent='Upload CSV or Excel (.xlsx). DonorFuse Collector Weekly files are read from the Lines sheet; Weeks totals are not imported. Review everything before saving.';
  const select=document.createElement('select');db.stores.forEach(st=>select.add(new Option(st.name,st.id)));select.value=document.getElementById('rfConnectionStore')?.value||defaultStore();
- const file=document.createElement('input');file.type='file';file.accept='.csv,text/csv,text/plain';
+ const file=document.createElement('input');file.type='file';file.accept='.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
  const status=document.createElement('p');status.setAttribute('role','status');
- const preview=document.createElement('div');preview.style.cssText='max-height:260px;overflow:auto;margin:10px 0';
- const review=document.createElement('button');review.className='light';review.type='button';review.textContent='Preview file';
- const commit=document.createElement('button');commit.className='primary';commit.type='button';commit.textContent='Import approved rows';commit.disabled=true;
+ const preview=document.createElement('div');preview.style.cssText='max-height:280px;overflow:auto;margin:10px 0';
+ const review=document.createElement('button');review.className='light';review.textContent='Preview file';
+ const commit=document.createElement('button');commit.className='primary';commit.textContent='Import approved rows';commit.disabled=true;
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>bg.remove();
- let prepared=[];
- function parseCSV(text){
-  const out=[];let row=[],field='',quoted=false;
-  for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'){if(quoted&&text[i+1]==='"'){field+='"';i++}else quoted=!quoted}
-   else if(ch===','&&!quoted){row.push(field);field=''}
-   else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(field);if(row.some(x=>x.trim()))out.push(row);row=[];field=''}
-   else field+=ch}
-  if(quoted)throw Error('CSV contains an unclosed quote');
-  row.push(field);if(row.some(x=>x.trim()))out.push(row);return out;
- }
+ let prepared=[],mode='';
  const normalize=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
  const val=(obj,...names)=>{for(const n of names){const v=obj[normalize(n)];if(v!==undefined&&String(v).trim())return String(v).trim()}return ''};
- const amount=x=>{let v=String(x||'').trim();if(/^\(.*\)$/.test(v))v='-'+v.slice(1,-1);return Number(v.replace(/[$,\s]/g,''))};
+ const moneyNum=x=>{let v=String(x??'').trim();if(/^\(.*\)$/.test(v))v='-'+v.slice(1,-1);return Number(v.replace(/[$,\s]/g,''))};
+ function parseCSV(text){const out=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'){if(quoted&&text[i+1]==='"'){field+='"';i++}else quoted=!quoted}else if(ch===','&&!quoted){row.push(field);field=''}else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(field);if(row.some(x=>String(x).trim()))out.push(row);row=[];field=''}else field+=ch}if(quoted)throw Error('Unclosed CSV quote');row.push(field);if(row.some(x=>String(x).trim()))out.push(row);return out}
+ async function loadRows(f){
+  if(/\.xlsx$/i.test(f.name)){
+   if(!window.XLSX){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';script.onload=resolve;script.onerror=()=>reject(Error('Excel reader could not load. Check internet access.'));document.head.append(script)})}
+   const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+   const name=wb.SheetNames.find(x=>x.toLowerCase()==='lines')||wb.SheetNames[0];
+   return {lines:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:false}),sheet:name};
+  }
+  return {lines:parseCSV((await f.text()).replace(/^\uFEFF/,'')),sheet:'CSV'};
+ }
+ const existingPaymentKey=(sid,id)=>db.payments.some(p=>String(p.storeId)===String(sid)&&String(p.externalPaymentId||'')===String(id));
  review.onclick=async()=>{
-  commit.disabled=true;prepared=[];preview.textContent='';if(!file.files?.[0]){status.textContent='Choose a CSV file first.';return}
+  commit.disabled=true;prepared=[];preview.textContent='';if(!file.files?.[0]){status.textContent='Choose a CSV or Excel file.';return}
   try{
-   if(file.files[0].size>5*1024*1024)throw Error('File exceeds 5 MB. Split it into smaller CSV files.');
-   const raw=await file.files[0].text(),lines=parseCSV(raw.replace(/^\uFEFF/,''));
-   if(lines.length<2)throw Error('CSV must have a header and at least one row.');
+   const f=file.files[0];if(f.size>10*1024*1024)throw Error('File exceeds 10 MB.');
+   const loaded=await loadRows(f),lines=loaded.lines;if(lines.length<2)throw Error('No data rows found.');
    const headers=lines.shift().map(normalize),sid=select.value,seen=new Set();
+   mode=headers.includes('donorfusedonor')&&headers.includes('payment')&&headers.includes('credited')?'donorfuse':'invoice';
    for(let i=0;i<lines.length;i++){
-    const obj={};headers.forEach((h,j)=>obj[h]=lines[i][j]||'');
-    const customer=val(obj,'customer','customer name','name','debtor'),invoice=val(obj,'invoice','invoice number','invoice no','bill number','charge id');
-    const account=val(obj,'account','account number','customer id'),type=val(obj,'type','transaction type','entry type').toLowerCase();
-    const value=amount(val(obj,'amount','charge','invoice amount','total','payment amount','credit amount'));
-    if(!customer||!invoice||!Number.isFinite(value)||value===0){prepared.push({error:'Missing customer, invoice, or valid nonzero amount',line:i+2});continue}
-    const key=normalize(invoice)+'|'+normalize(customer);
-    if(seen.has(key)){prepared.push({error:'Repeated row in this file',line:i+2});continue}seen.add(key);
-    const existing=db.payments.filter(p=>String(p.storeId)===String(sid)&&normalize(p.invoice)===normalize(invoice));
-    const matched=matchImport(sid,{customer,account}),profile=matched.profile||{};
-    if(existing.length&&existing.some(p=>normalize(p.customer)!==normalize(customer)&&normalize(p.account)!==normalize(account))){prepared.push({error:'Invoice number belongs to another account — review manually',line:i+2});continue}
-    const isCredit=type.includes('credit')||value<0;
-    const isPayment=type.includes('payment')||type.includes('receipt');
-    if(isPayment){prepared.push({error:'Payment rows need manual matching to prevent incorrect balances',line:i+2});continue}
-    if(existing.length){prepared.push({error:'Invoice already exists — skipped',line:i+2});continue}
-    prepared.push({sid,customer,account,invoice,value,isCredit,profile,phone:val(obj,'phone','telephone'),email:val(obj,'email'),address:val(obj,'address'),date:val(obj,'invoice date','date','charge date'),due:val(obj,'due date','due'),description:val(obj,'description','item','notes'),line:i+2});
+    const obj={};headers.forEach((key,j)=>obj[key]=lines[i][j]??'');
+    if(mode==='donorfuse'){
+     const customer=val(obj,'Donor'),donorId=val(obj,'DonorFuse donor'),paymentId=val(obj,'Payment'),kind=val(obj,'Kind');
+     const amount=moneyNum(val(obj,'Payment amount')),credited=moneyNum(val(obj,'Credited')),hebrew=val(obj,'Hebrew name');
+     if(!customer||!donorId||!paymentId||!Number.isFinite(amount)||amount<=0||!Number.isFinite(credited)){prepared.push({line:i+2,error:'Missing donor, payment ID, or valid amounts'});continue}
+     if(kind.toLowerCase()!=='payment'){prepared.push({line:i+2,error:'Non-payment entry requires manual review'});continue}
+     const key='donorfuse:'+paymentId;
+     if(seen.has(key)){prepared.push({line:i+2,error:'Duplicate payment in this file'});continue}seen.add(key);
+     if(existingPaymentKey(sid,key)){prepared.push({line:i+2,error:'Payment already imported'});continue}
+     prepared.push({line:i+2,sid,customer,donorId,paymentId:key,value:amount,credited,hebrew,campaign:val(obj,'Campaign'),method:val(obj,'Method'),reference:val(obj,'Reference'),date:val(obj,'Date'),collector:val(obj,'Collector'),kind:'donorfuse'});
+    }else{
+     const customer=val(obj,'customer','customer name','name','debtor'),invoice=val(obj,'invoice','invoice number','invoice no','bill number','charge id'),account=val(obj,'account','account number','customer id'),type=val(obj,'type','transaction type','entry type').toLowerCase(),value=moneyNum(val(obj,'amount','charge','invoice amount','total','payment amount','credit amount'));
+     if(!customer||!invoice||!Number.isFinite(value)||value===0){prepared.push({line:i+2,error:'Missing customer, invoice, or amount'});continue}
+     const key=normalize(invoice)+'|'+normalize(customer);if(seen.has(key)){prepared.push({line:i+2,error:'Duplicate row in file'});continue}seen.add(key);
+     if(type.includes('payment')||type.includes('receipt')){prepared.push({line:i+2,error:'Invoice payment needs manual reconciliation'});continue}
+     if(db.payments.some(p=>String(p.storeId)===String(sid)&&normalize(p.invoice)===normalize(invoice))){prepared.push({line:i+2,error:'Invoice already exists'});continue}
+     prepared.push({line:i+2,sid,customer,account,invoice,value,isCredit:type.includes('credit')||value<0,phone:val(obj,'phone'),email:val(obj,'email'),address:val(obj,'address'),date:val(obj,'date','invoice date'),due:val(obj,'due date','due'),description:val(obj,'description','notes'),kind:'invoice'});
+    }
    }
-   const valid=prepared.filter(x=>!x.error),skipped=prepared.length-valid.length;
-   status.textContent=valid.length+' invoices/credits ready; '+skipped+' rows skipped for safety.';
-   const table=document.createElement('table');table.style.width='100%';const head=document.createElement('tr');
-   ['Row','Customer','Invoice','Amount','Result'].forEach(t=>{const th=document.createElement('th');th.textContent=t;head.append(th)});table.append(head);
-   prepared.slice(0,100).forEach(x=>{const tr=document.createElement('tr');[x.line,x.customer||'—',x.invoice||'—',x.value===undefined?'—':money(x.value),x.error||'Ready'].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.append(td)});table.append(tr)});preview.append(table);
-   commit.disabled=!valid.length;
-  }catch(e){status.textContent='Could not read CSV: '+e.message}
+   const valid=prepared.filter(x=>!x.error);status.textContent=loaded.sheet+': '+valid.length+' '+(mode==='donorfuse'?'payments':'invoices/credits')+' ready; '+(prepared.length-valid.length)+' skipped. '+(mode==='donorfuse'?'Payments are saved as external payment history, not new charges.':'');
+   const table=document.createElement('table');table.style.width='100%';const tr=document.createElement('tr');['Row','Customer','ID','Amount','Result'].forEach(t=>{const th=document.createElement('th');th.textContent=t;tr.append(th)});table.append(tr);
+   prepared.slice(0,100).forEach(x=>{const tr=document.createElement('tr');[x.line,x.customer||'—',x.paymentId||x.invoice||'—',x.value===undefined?'—':money(x.value),x.error||'Ready'].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.append(td)});table.append(tr)});preview.append(table);commit.disabled=!valid.length;
+  }catch(e){status.textContent='Import preview failed: '+e.message}
  };
  commit.onclick=()=>{
   const ready=prepared.filter(x=>!x.error);if(!ready.length)return;
-  if(!confirm('Import '+ready.length+' new invoices/credits into '+store(select.value)?.name+'? Existing customer data will be preserved.'))return;
-  const before=db.payments.slice(),ids=new Set(db.payments.filter(x=>x.storeId===select.value).map(x=>normalize(x.invoice)));
-  let count=0;
-  for(const x of ready){if(ids.has(normalize(x.invoice)))continue;ids.add(normalize(x.invoice));
-   const p=x.profile,record={...p,id:uid(),storeId:x.sid,customer:p.customer||x.customer,account:p.account||x.account,phone:p.phone||x.phone,email:p.email||x.email,address:p.address||x.address,invoice:x.invoice,invoiceDate:rfDateInput(x.date)||today(),dueDate:rfDateInput(x.due)||'',owed:x.value,paid:0,status:x.isCredit?'Credit':'Bill',transactionType:x.isCredit?'CREDIT':'INVOICE',notes:x.description||'Imported from CSV',lineItems:x.description?[{description:x.description,quantity:1,unitPrice:x.value,total:x.value}]:[]};
-   db.payments.push(record);count++;
+  if(!confirm('Import '+ready.length+' '+(mode==='donorfuse'?'DonorFuse payments':'invoices/credits')+' into '+store(select.value)?.name+'?'))return;
+  const before=db.payments.slice();let count=0;
+  for(const x of ready){
+   if(x.kind==='donorfuse'){
+    if(existingPaymentKey(x.sid,x.paymentId))continue;
+    const match=db.payments.find(p=>String(p.storeId)===String(x.sid)&&String(p.externalDonorId||'')===String(x.donorId));
+    const record={...(match||{}),id:uid(),storeId:x.sid,customer:match?.customer||x.customer,account:match?.account||x.donorId,externalDonorId:x.donorId,externalPaymentId:x.paymentId,hebrewName:x.hebrew,invoice:'',owed:0,paid:0,status:'External Payment',transactionType:'EXTERNAL_PAYMENT',externalAmount:x.value,externalCredited:x.credited,externalCampaign:x.campaign,externalMethod:x.method,externalReference:x.reference,invoiceDate:rfDateInput(x.date)||today(),notes:'DonorFuse payment '+x.paymentId+' | '+x.campaign+' | '+x.method+' | '+x.reference+' | Credited '+money(x.credited)+' | '+x.hebrew};
+    db.payments.push(record);
+   }else{
+    if(db.payments.some(p=>String(p.storeId)===String(x.sid)&&normalize(p.invoice)===normalize(x.invoice)))continue;
+    const p=matchImport(x.sid,{customer:x.customer,account:x.account}).profile||{};
+    db.payments.push({...p,id:uid(),storeId:x.sid,customer:p.customer||x.customer,account:p.account||x.account,phone:p.phone||x.phone,email:p.email||x.email,address:p.address||x.address,invoice:x.invoice,invoiceDate:rfDateInput(x.date)||today(),dueDate:rfDateInput(x.due)||'',owed:x.value,paid:0,status:x.isCredit?'Credit':'Bill',transactionType:x.isCredit?'CREDIT':'INVOICE',notes:x.description||'Imported from file'});
+   }count++;
   }
-  if(!save()){db.payments=before;status.textContent='Save failed; no changes committed.';return}
-  bg.remove();render();alert(count+' invoices/credits imported successfully.');
+  if(!save()){db.payments=before;status.textContent='Save failed. No records committed.';return}
+  bg.remove();render();alert(count+' records imported. DonorFuse external payments do not change invoice balances.');
  };
  panel.append(h,help,select,file,review,status,preview,commit,close);bg.append(panel);document.body.append(bg);
 }
