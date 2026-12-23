@@ -911,13 +911,25 @@ function rfStoreEmailSettings(sid){
  panel.append(h,hint);add('Email provider',provider);add('Company email address',address);add('Invoice import preference (takes effect after mailbox authorization)',mode);
  const sharedLabel=document.createElement('label');sharedLabel.style.cssText='display:flex;gap:9px;align-items:center;margin:12px 0';sharedLabel.append(shared,document.createTextNode('This mailbox is shared by multiple companies'));panel.append(sharedLabel);
  add('Company routing addresses / domains (for future matching)',routing);panel.append(status);
- const saveBtn=document.createElement('button');saveBtn.className='primary';saveBtn.textContent='Save email preferences';saveBtn.onclick=()=>{
-  const email=address.value.trim();if(email&&(!email.includes('@')||!email.split('@')[1]?.includes('.')||email.includes(' '))){address.setCustomValidity('Enter a valid email address');address.reportValidity();address.setCustomValidity('');return}
-  const old=[st.rfEmailProvider,st.rfEmailAddress,st.rfEmailImportMode,st.rfEmailShared,st.rfEmailRouting];
-  st.rfEmailProvider=provider.value;st.rfEmailAddress=email;st.rfEmailImportMode=mode.value;st.rfEmailShared=shared.checked;st.rfEmailRouting=routing.value.trim();
-  if(!save()){[st.rfEmailProvider,st.rfEmailAddress,st.rfEmailImportMode,st.rfEmailShared,st.rfEmailRouting]=old;return}
-  bg.remove();render();
- };
+ const saveBtn=document.createElement('button');saveBtn.type='button';saveBtn.className='primary';saveBtn.textContent='Save email preferences';saveBtn.style.cssText='position:relative;z-index:2;pointer-events:auto;min-height:44px;margin:12px 8px 0 0';
+ const feedback=document.createElement('p');feedback.setAttribute('role','status');feedback.style.cssText='margin-top:10px;font-weight:600;white-space:pre-wrap';
+ saveBtn.addEventListener('click',()=>{
+   feedback.textContent='Saving email preferences…';
+   const email=address.value.trim().replace(/^mailto:/i,'').trim();
+   if(email&&!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)){feedback.textContent='Please enter a valid company email address.';address.focus();return}
+   const original=store(sid);if(!original){feedback.textContent='Company not found. Close this window and reopen it.';return}
+   const keys=['rfEmailProvider','rfEmailAddress','rfEmailImportMode','rfEmailShared','rfEmailRouting'];
+   const previous=keys.map(k=>original[k]);
+   const values=[provider.value,email,mode.value,shared.checked,routing.value.trim()];
+   keys.forEach((k,i)=>original[k]=values[i]);
+   try{
+     if(!save()){keys.forEach((k,i)=>original[k]=previous[i]);feedback.textContent='Could not save. Check the error message and try again.';return}
+     feedback.textContent='Saved successfully. Mailbox authorization is still required for automatic reading.';
+     saveBtn.textContent='Saved';
+     setTimeout(()=>{if(bg.isConnected){bg.remove();render()}},700);
+   }catch(e){keys.forEach((k,i)=>original[k]=previous[i]);feedback.textContent='Save failed: '+(e?.message||String(e))}
+ });
+ panel.append(feedback);
  const close=document.createElement('button');close.className='light';close.textContent='Cancel';close.onclick=()=>bg.remove();panel.append(saveBtn,close);bg.append(panel);document.body.append(bg);
 }
 function rfViewConnections(){
