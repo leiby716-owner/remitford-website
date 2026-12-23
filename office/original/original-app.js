@@ -869,6 +869,79 @@ function rfClientPayment(sid){
  const cancel=document.createElement('button');cancel.className='light';cancel.textContent='Cancel';cancel.onclick=()=>bg.remove();
  panel.append(h,method,instructions,link,note,ok,cancel);bg.append(panel);document.body.append(bg);
 }
+
+function rfBulkImportAccounts(){
+ if(window.rfReadOnly)return;
+ const bg=document.createElement('div');bg.className='modalbg show';bg.style.cssText='display:flex;z-index:9999';
+ const panel=document.createElement('div');panel.className='modal';panel.style.cssText='width:min(850px,96vw);max-height:90vh;overflow:auto';
+ const h=document.createElement('h2');h.textContent='Import customer accounts & charges';
+ const help=document.createElement('p');help.textContent='Upload CSV or Excel-exported CSV. Each row can be an invoice, payment, or credit. Preview and confirm before saving. Existing invoices are skipped.';
+ const select=document.createElement('select');db.stores.forEach(st=>select.add(new Option(st.name,st.id)));select.value=document.getElementById('rfConnectionStore')?.value||defaultStore();
+ const file=document.createElement('input');file.type='file';file.accept='.csv,text/csv,text/plain';
+ const status=document.createElement('p');status.setAttribute('role','status');
+ const preview=document.createElement('div');preview.style.cssText='max-height:260px;overflow:auto;margin:10px 0';
+ const review=document.createElement('button');review.className='light';review.type='button';review.textContent='Preview file';
+ const commit=document.createElement('button');commit.className='primary';commit.type='button';commit.textContent='Import approved rows';commit.disabled=true;
+ const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>bg.remove();
+ let prepared=[];
+ function parseCSV(text){
+  const out=[];let row=[],field='',quoted=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'){if(quoted&&text[i+1]==='"'){field+='"';i++}else quoted=!quoted}
+   else if(ch===','&&!quoted){row.push(field);field=''}
+   else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(field);if(row.some(x=>x.trim()))out.push(row);row=[];field=''}
+   else field+=ch}
+  if(quoted)throw Error('CSV contains an unclosed quote');
+  row.push(field);if(row.some(x=>x.trim()))out.push(row);return out;
+ }
+ const normalize=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const val=(obj,...names)=>{for(const n of names){const v=obj[normalize(n)];if(v!==undefined&&String(v).trim())return String(v).trim()}return ''};
+ const amount=x=>{let v=String(x||'').trim();if(/^\(.*\)$/.test(v))v='-'+v.slice(1,-1);return Number(v.replace(/[$,\s]/g,''))};
+ review.onclick=async()=>{
+  commit.disabled=true;prepared=[];preview.textContent='';if(!file.files?.[0]){status.textContent='Choose a CSV file first.';return}
+  try{
+   if(file.files[0].size>5*1024*1024)throw Error('File exceeds 5 MB. Split it into smaller CSV files.');
+   const raw=await file.files[0].text(),lines=parseCSV(raw.replace(/^\uFEFF/,''));
+   if(lines.length<2)throw Error('CSV must have a header and at least one row.');
+   const headers=lines.shift().map(normalize),sid=select.value,seen=new Set();
+   for(let i=0;i<lines.length;i++){
+    const obj={};headers.forEach((h,j)=>obj[h]=lines[i][j]||'');
+    const customer=val(obj,'customer','customer name','name','debtor'),invoice=val(obj,'invoice','invoice number','invoice no','bill number','charge id');
+    const account=val(obj,'account','account number','customer id'),type=val(obj,'type','transaction type','entry type').toLowerCase();
+    const value=amount(val(obj,'amount','charge','invoice amount','total','payment amount','credit amount'));
+    if(!customer||!invoice||!Number.isFinite(value)||value===0){prepared.push({error:'Missing customer, invoice, or valid nonzero amount',line:i+2});continue}
+    const key=normalize(invoice)+'|'+normalize(customer);
+    if(seen.has(key)){prepared.push({error:'Repeated row in this file',line:i+2});continue}seen.add(key);
+    const existing=db.payments.filter(p=>String(p.storeId)===String(sid)&&normalize(p.invoice)===normalize(invoice));
+    const matched=matchImport(sid,{customer,account}),profile=matched.profile||{};
+    if(existing.length&&existing.some(p=>normalize(p.customer)!==normalize(customer)&&normalize(p.account)!==normalize(account))){prepared.push({error:'Invoice number belongs to another account — review manually',line:i+2});continue}
+    const isCredit=type.includes('credit')||value<0;
+    const isPayment=type.includes('payment')||type.includes('receipt');
+    if(isPayment){prepared.push({error:'Payment rows need manual matching to prevent incorrect balances',line:i+2});continue}
+    if(existing.length){prepared.push({error:'Invoice already exists — skipped',line:i+2});continue}
+    prepared.push({sid,customer,account,invoice,value,isCredit,profile,phone:val(obj,'phone','telephone'),email:val(obj,'email'),address:val(obj,'address'),date:val(obj,'invoice date','date','charge date'),due:val(obj,'due date','due'),description:val(obj,'description','item','notes'),line:i+2});
+   }
+   const valid=prepared.filter(x=>!x.error),skipped=prepared.length-valid.length;
+   status.textContent=valid.length+' invoices/credits ready; '+skipped+' rows skipped for safety.';
+   const table=document.createElement('table');table.style.width='100%';const head=document.createElement('tr');
+   ['Row','Customer','Invoice','Amount','Result'].forEach(t=>{const th=document.createElement('th');th.textContent=t;head.append(th)});table.append(head);
+   prepared.slice(0,100).forEach(x=>{const tr=document.createElement('tr');[x.line,x.customer||'—',x.invoice||'—',x.value===undefined?'—':money(x.value),x.error||'Ready'].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.append(td)});table.append(tr)});preview.append(table);
+   commit.disabled=!valid.length;
+  }catch(e){status.textContent='Could not read CSV: '+e.message}
+ };
+ commit.onclick=()=>{
+  const ready=prepared.filter(x=>!x.error);if(!ready.length)return;
+  if(!confirm('Import '+ready.length+' new invoices/credits into '+store(select.value)?.name+'? Existing customer data will be preserved.'))return;
+  const before=db.payments.slice(),ids=new Set(db.payments.filter(x=>x.storeId===select.value).map(x=>normalize(x.invoice)));
+  let count=0;
+  for(const x of ready){if(ids.has(normalize(x.invoice)))continue;ids.add(normalize(x.invoice));
+   const p=x.profile,record={...p,id:uid(),storeId:x.sid,customer:p.customer||x.customer,account:p.account||x.account,phone:p.phone||x.phone,email:p.email||x.email,address:p.address||x.address,invoice:x.invoice,invoiceDate:rfDateInput(x.date)||today(),dueDate:rfDateInput(x.due)||'',owed:x.value,paid:0,status:x.isCredit?'Credit':'Bill',transactionType:x.isCredit?'CREDIT':'INVOICE',notes:x.description||'Imported from CSV',lineItems:x.description?[{description:x.description,quantity:1,unitPrice:x.value,total:x.value}]:[]};
+   db.payments.push(record);count++;
+  }
+  if(!save()){db.payments=before;status.textContent='Save failed; no changes committed.';return}
+  bg.remove();render();alert(count+' invoices/credits imported successfully.');
+ };
+ panel.append(h,help,select,file,review,status,preview,commit,close);bg.append(panel);document.body.append(bg);
+}
 function rfImportEmailInvoice(raw){
  if(window.rfReadOnly)return;
  const sid=document.getElementById('rfConnectionStore')?.value||defaultStore(),st=store(sid);if(!st)return alert('Choose a client company');
@@ -936,7 +1009,7 @@ function rfViewConnections(){
  setHeader('Connections','Manage email, calls, payments and external systems in one place.','');
  const rows=db.stores.flatMap(st=>(st.rfConnections||[]).map((c,i)=>({st,c,i})));
  const emailRows=db.stores.map(st=>'<tr><td><b>'+esc(st.name)+'</b></td><td>'+esc(st.rfEmailAddress||'No mailbox selected')+'</td><td>'+esc(st.rfEmailProvider||'Not selected')+'</td><td><span class="muted">Not connected · No automatic email reading</span></td><td><button class="primary mini" onclick="rfStoreEmailSettings(\''+esc(st.id)+'\')">Configure email</button></td></tr>').join('');
- return '<div class="card"><h2>✉ Email Accounts</h2><p>Set up Gmail, Google Workspace, Microsoft 365 or IONOS for each store. Email preferences are stored here; a secure provider authorization is required before Remitford can read or send mail automatically.</p><div class="tablewrap"><table><thead><tr><th>Company</th><th>Email address</th><th>Provider</th><th>Connection status</th><th>Manage</th></tr></thead><tbody>'+emailRows+'</tbody></table></div><div class="tools"><button class="light" onclick="rfImportEmailInvoice()">Import invoice from email text</button></div></div>'+
+ return '<div class="card"><h2>✉ Email Accounts</h2><p>Set up Gmail, Google Workspace, Microsoft 365 or IONOS for each store. Email preferences are stored here; a secure provider authorization is required before Remitford can read or send mail automatically.</p><div class="tablewrap"><table><thead><tr><th>Company</th><th>Email address</th><th>Provider</th><th>Connection status</th><th>Manage</th></tr></thead><tbody>'+emailRows+'</tbody></table></div><div class="tools"><button class="primary" onclick="rfBulkImportAccounts()">Import customer CSV & charges</button> <button class="light" onclick="rfImportEmailInvoice()">Import invoice from email text</button></div></div>'+
  '<div class="card"><h2>☎ Calls & Text Messages</h2><p>Google Voice and company calling/text preferences.</p><button class="light" onclick="rfCompanyCommunicationSettings()">Manage company phone settings</button></div>'+
  '<div class="card"><h2>▣ Accounting & Payments</h2><p>QuickBooks, payment methods and store-specific billing setup. Provider integrations require separate authorization.</p><button class="light" onclick="rfConnectionsStoreSetup()">Manage store billing setup</button></div>'+
  '<div class="card"><h2>↗ External Client Systems</h2><p>DonorFuse, KVM Collector and other client portals. Saved portal links are manual; they do not automatically synchronize records.</p><div class="tools"><select id="rfConnectionStore">'+db.stores.map(st=>'<option value="'+esc(st.id)+'">'+esc(st.name)+'</option>').join('')+'</select><button class="primary" onclick="rfEditConnection()">+ Add Connection</button></div><div class="tablewrap"><table><thead><tr><th>Client</th><th>System</th><th>Connection</th><th>Actions</th></tr></thead><tbody>'+rows.map(({st,c,i})=>'<tr><td>'+esc(st.name)+'</td><td>'+esc(c.provider)+'</td><td>'+esc(c.label||'Portal')+'<div class="small muted">Manual portal link</div></td><td><button class="light mini" onclick="rfOpenConnection(\''+esc(st.id)+'\','+i+')">Open Portal</button> <button class="light mini" onclick="rfEditConnection(\''+esc(st.id)+'\','+i+')">Edit</button> <button class="red mini" onclick="rfDeleteConnection(\''+esc(st.id)+'\','+i+')">Remove</button></td></tr>').join('')+'</tbody></table></div>'+(rows.length?'':'<p>No external connections configured yet.</p>')+'</div>';
