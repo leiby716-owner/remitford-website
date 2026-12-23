@@ -93,7 +93,7 @@
         document.body.classList.toggle('rf-viewer',window.rfReadOnly);
         await request('/rest/v1/rpc/remitford_original_read',{method:'POST',body:{}});
         document.getElementById('rfCloudPassword').value='';
-        const script=document.createElement('script');script.src='original-app.js?v=20261223-mail40';script.onload=()=>{if(window.rfCloudAppReady){login.hidden=true;document.body.classList.remove('rf-cloud-locked')}else{status.textContent='The original office did not finish loading. Refresh this page and try again.';button.disabled=false}};script.onerror=()=>{status.textContent='Application failed to load.';button.disabled=false};document.body.append(script);
+        const script=document.createElement('script');script.src='original-app.js?v=20261223-store41';script.onload=()=>{if(window.rfCloudAppReady){login.hidden=true;document.body.classList.remove('rf-cloud-locked')}else{status.textContent='The original office did not finish loading. Refresh this page and try again.';button.disabled=false}};script.onerror=()=>{status.textContent='Application failed to load.';button.disabled=false};document.body.append(script);
         setInterval(()=>refresh().catch(()=>{status.textContent='Session expired. Sign in again.';login.hidden=false;document.body.classList.add('rf-cloud-locked');button.disabled=true}),45000);
       }catch(err){session=null;status.textContent=err.message;button.disabled=false}
     };
