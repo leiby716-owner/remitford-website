@@ -795,14 +795,15 @@ function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
  const actions=document.createElement('div');actions.className='modalactions';
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>modal.remove();
  const copy=document.createElement('button');copy.className='light';copy.textContent='Copy';copy.onclick=async()=>{if(await rfCopyTextArea(area))copy.textContent='Copied';else note.textContent='Message selected. Press Ctrl+C to copy.'};
- const send=document.createElement('button');send.className='primary';send.textContent=preferredType==='text'?'Copy & open Google Voice':'Send email';
+ const send=document.createElement('button');send.className='primary';send.textContent=preferredType==='text'?'Copy & open Google Voice':'Open in '+rfDraftTarget(store(p.storeId));
  send.onclick=async()=>{if(blocked){alert('This account is on hold or disputed. Review before contacting the customer.');return}
- if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');const subjectLine=language.value==='yi'?'וועגן אייער קאנטע - '+company:subject;const from=rfMailbox(store(p.storeId)).email;if(!window.rfMailOwner){note.textContent='Direct email is currently available to the office owner only.';return}if(!from){rfComposeCompany(p.storeId,recipient.value,subjectLine,area.value);return}await rfSendDirect(from,recipient.value,subjectLine,area.value,send,note);return}
+ if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');const subjectLine=language.value==='yi'?'וועגן אייער קאנטע - '+company:subject;if(!window.rfMailOwner){note.textContent='Only the office owner can open email drafts.';return}
+ const st=store(p.storeId);rfLaunchDraft(rfDraftTarget(st),st,recipient.value,subjectLine,area.value,note);return}
  const voiceIndex=db.stores.find(st=>String(st.id)===String(p.storeId))?.rfVoice?.index??0;
  await rfCopyAndOpenVoice(area,recipient.value,voiceIndex,note,actions);
  };
  const call=document.createElement('button');call.className='light';call.textContent='Call';call.onclick=()=>{const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add a customer phone number first.');if(typeof window.rfConfirmVoiceCall==='function')window.rfConfirmVoiceCall(number,p.storeId);else window.open('https://voice.google.com/u/0/calls?a=nc,'+encodeURIComponent(number),'remitfordGoogleVoice');note.textContent='Confirm the call in Google Voice.';};
- actions.append(close,copy,send,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
+ if(preferredType==='email'&&window.rfMailOwner){const more=document.createElement('button');more.className='light';more.textContent='More email options';more.onclick=()=>{if(blocked)return alert('This account is on hold or disputed.');rfComposeCompany(p.storeId,recipient.value,language.value==='yi'?'וועגן אייער קאנטע - '+company:subject,area.value)};actions.append(more)} actions.append(close,copy,send,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
 }
 
 function rfQuickSearch(){
@@ -1028,8 +1029,29 @@ function rfOpenMailbox(st){
  if(!box.url){rfStoreEmailSettings(st.id);return}
  window.open(box.url,'_blank','noopener,noreferrer');
 }
-function rfEmailSetupNotice(){
- return 'One-time connection: add your Brevo delivery API key securely in Supabase and verify your sending address. You will not need to repeat this for each email.';
+function rfDraftTarget(st){
+ const box=rfMailbox(st),p=String(box.provider).toLowerCase();
+ if(/google|gmail/.test(p))return 'Gmail';
+ if(/microsoft/.test(p))return 'Microsoft 365';
+ if(/outlook|hotmail/.test(p))return 'Outlook';
+ return 'Mail app';
+}
+function rfDraftURL(target,to,subject,body,from){
+ const enc=encodeURIComponent;
+ const args='to='+enc(to)+'&subject='+enc(subject)+'&body='+enc(body);
+ if(target==='Gmail')return 'https://mail.google.com/mail/?view=cm&fs=1&'+(from?'authuser='+enc(from)+'&':'')+'to='+enc(to)+'&su='+enc(subject)+'&body='+enc(body);
+ if(target==='Microsoft 365'||target==='Outlook')return 'https://'+(target==='Outlook'?'outlook.live.com':'outlook.office.com')+'/mail/deeplink/compose?'+args;
+ return 'mailto:'+enc(to).replace('%40','@')+'?subject='+enc(subject)+'&body='+enc(body.replace(/\r?\n/g,'\r\n'));
+}
+function rfLaunchDraft(target,st,to,subject,body,note){
+ if(window.rfReadOnly||!window.rfMailOwner)return;
+ to=to.trim();
+ if(!/^[^\s@,;<>]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(to)||/[\r\n]/.test(subject)){note.textContent='Enter one email address and a single-line subject.';return}
+ const from=rfMailbox(st).email;
+ const url=rfDraftURL(target,to,subject,body,from);
+ note.textContent='Check the From address'+(from?' ('+from+')':'')+' and click Send in your mailbox. Nothing was sent by Remitford.';
+ if(target==='Mail app')window.location.href=url;
+ else window.open(url,'_blank','noopener,noreferrer');
 }
 async function rfMailRequest(data){
  if(!window.rfMailService)throw Error('Refresh Remitford to load direct email.');
@@ -1054,9 +1076,8 @@ function rfEmailCenter(){
  if(window.rfReadOnly)return;
  setHeader('Email','Send business emails and open your inbox.','<button class="primary" onclick="rfComposeCompany()">+ New email</button>');
  const app=document.getElementById('app');
- app.innerHTML='<section class="card rf-email-center"><h2>Business email</h2><p class="muted">Send directly using a verified address. Open your mailbox to read replies. In-app inbox synchronization is not yet connected.</p><div id="rfMailStatus" class="notice" style="margin:10px 0">Checking email delivery…</div><div id="rfMailboxes" class="rf-mailboxes"></div></section><section class="card"><h2>Email a customer</h2><input id="rfQuickSearch" placeholder="Search for a customer, invoice or phone number" aria-label="Search customers" style="width:100%;max-width:650px;padding:12px"><div id="rfEmailResults"></div></section>';
- const host=document.getElementById('rfMailboxes');const status=document.getElementById('rfMailStatus');if(window.rfMailOwner){rfMailRequest({action:'status'}).then(x=>{status.textContent=x.connected&&x.senders.length?'Direct sending ready · '+x.senders.length+' verified sender(s).':rfEmailSetupNotice()+' '+(x.message||'');if(!x.connected||!x.senders.length){const link=document.createElement('a');link.href='https://supabase.com/dashboard/project/zitfopzligtwvzvljozb/functions/secrets';link.target='_blank';link.rel='noopener noreferrer';link.textContent=' Open secure setup';status.append(link)}}).catch(e=>status.textContent=e.message)}else status.textContent='Direct sending is currently available to the office owner only.';
- for(const st of db.stores){
+ app.innerHTML='<section class="card rf-email-center"><h2>Business email</h2><p class="muted">Open a draft in your mailbox, check the sender and click Send. No API key needed.</p><div id="rfMailboxes" class="rf-mailboxes"></div></section><section class="card"><h2>Email a customer</h2><input id="rfQuickSearch" placeholder="Search for a customer, invoice or phone number" aria-label="Search customers" style="width:100%;max-width:650px;padding:12px"><div id="rfEmailResults"></div></section>';
+ const host=document.getElementById('rfMailboxes');for(const st of db.stores){
   const box=rfMailbox(st),card=document.createElement('div');card.className='rf-mailbox-card';
   const title=document.createElement('h3');title.textContent=st.name;
   const info=document.createElement('p');info.className='muted rf-mail-mark';info.textContent=box.email||'Email address not set';
@@ -1093,19 +1114,27 @@ window.rfComposeCompany=function(sid,to='',subject='',body=''){
  const actions=document.createElement('div');actions.className='modalactions';
  const cancel=document.createElement('button');cancel.className='light';cancel.textContent='Close';cancel.onclick=()=>bg.remove();
  const send=document.createElement('button');send.type='button';send.className='primary';send.textContent='Send email';send.disabled=true;
- const setup=document.createElement('a');setup.href='https://supabase.com/dashboard/project/zitfopzligtwvzvljozb/functions/secrets';setup.target='_blank';setup.rel='noopener noreferrer';setup.textContent='One-time setup';setup.hidden=true;
- send.onclick=async()=>{const ok=await rfSendDirect(from.value,fields[0].value,fields[1].value,fields[2].value,send,note);if(ok){from.disabled=true;for(const f of fields)f.readOnly=true}};
- actions.append(cancel,setup,send);panel.append(actions);bg.append(panel);document.body.append(bg);
+ const target=document.createElement('select');target.setAttribute('aria-label','Open draft in');
+ for(const label of ['Mail app','Gmail','Microsoft 365','Outlook'])target.add(new Option(label,label));
+ target.value=rfDraftTarget(st);
+ const draft=document.createElement('button');draft.type='button';draft.className='primary';draft.textContent='Open draft';
+ const copy=document.createElement('button');copy.type='button';copy.className='light';copy.textContent='Copy message';
+ copy.onclick=async()=>{if(await rfCopyTextArea(fields[2]))copy.textContent='Copied';else note.textContent='Select the message and press Ctrl+C.'};
+ draft.onclick=()=>rfLaunchDraft(target.value,st,fields[0].value,fields[1].value,fields[2].value,note);
+ note.textContent='Review the From address'+(rfMailbox(st).email?' ('+rfMailbox(st).email+')':'')+' and click Send in your mailbox.';
+ fromLabel.style.display='none';send.style.display='none';
+  send.onclick=async()=>{const ok=await rfSendDirect(from.value,fields[0].value,fields[1].value,fields[2].value,send,note);if(ok){draft.disabled=true;from.disabled=true;for(const f of fields)f.readOnly=true}};
+ actions.append(cancel,copy,target,draft,send);panel.append(actions);bg.append(panel);document.body.append(bg);
  rfMailRequest({action:'status'}).then(x=>{
   from.replaceChildren();from.add(new Option('Choose verified sender',''));
   for(const item of x.senders||[])from.add(new Option((item.name?item.name+' — ':'')+item.email,item.email));
-  if(!x.connected||!x.senders?.length){note.textContent=rfEmailSetupNotice()+' '+(x.message||'');setup.hidden=false;return}
+  if(!x.connected||!x.senders?.length)return;
+  fromLabel.style.display='block';send.style.display='';send.textContent='Send directly';
   from.disabled=false;send.disabled=false;
   const preferred=rfMailbox(st).email;
   const exact=x.senders.find(item=>item.email.toLowerCase()===preferred.toLowerCase());
   if(exact)from.value=exact.email;else if(!preferred&&x.senders.length===1)from.value=x.senders[0].email;
-  note.textContent='Ready to send. Your selected verified address will be used as the sender.';
- }).catch(e=>{note.textContent=e.message;setup.hidden=false});
+  }).catch(()=>{});
 };
 window.rfCompanyEmailSettings=function(){
  if(window.rfReadOnly)return;
