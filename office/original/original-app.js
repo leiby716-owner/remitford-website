@@ -896,22 +896,29 @@ function rfImportEmailInvoice(raw){
  if(!save()){db.payments=before;return}render();alert('Invoice saved. '+(match.profile?'Existing customer matched.':'New customer created.'));
 }
 function rfStoreEmailSettings(sid){
- const st=store(sid);if(!st||window.rfReadOnly)return;
- const bg=document.createElement('div');bg.className='modalbg show';const panel=document.createElement('div');panel.className='modal';
- const h=document.createElement('h2');h.textContent='Store email — '+st.name;
- const provider=document.createElement('select');for(const v of ['IONOS','Gmail','Google Workspace','Microsoft 365','Outlook / Hotmail','Yahoo','Other IMAP/SMTP'])provider.add(new Option(v,v));provider.value=st.rfEmailProvider||(String(st.rfEmail?.provider||'').includes('Microsoft')?'Microsoft 365':String(st.rfEmail?.provider||'').includes('Gmail')?'Gmail':'IONOS');
- const address=document.createElement('input');address.type='email';address.dir='ltr';address.placeholder='Store email address';address.value=st.rfEmailAddress||st.rfEmail?.address||'';
- const hint=document.createElement('p');hint.className='muted small';hint.textContent='Choose the email provider and address. You can open its inbox from Email. In-app synchronization requires a separate secure authorization.';
- const saveBtn=document.createElement('button');saveBtn.className='primary';saveBtn.textContent='Save store email';saveBtn.onclick=()=>{const raw=address.value.trim();
- const email=raw.replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,'').trim().replace(/^mailto:/i,'').trim();
- address.value=email;
- if((raw&&!email)||address.validity.typeMismatch||(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))){
-   address.setCustomValidity('Use one store email, like name@example.org. Check for spaces or extra punctuation.');
-   address.reportValidity();address.setCustomValidity('');address.focus();return;
- }
- const old=[st.rfEmailProvider,st.rfEmailAddress];st.rfEmailProvider=provider.value;st.rfEmailAddress=email;if(!save()){[st.rfEmailProvider,st.rfEmailAddress]=old;return}bg.remove();render()};
- const close=document.createElement('button');close.className='light';close.textContent='Cancel';close.onclick=()=>bg.remove();
- panel.append(h,provider,address,hint,saveBtn,close);bg.append(panel);document.body.append(bg);
+ const st=store(sid);if(!st||window.rfReadOnly||!window.rfMailOwner)return;
+ const bg=document.createElement('div');bg.className='modalbg show';bg.style.cssText='display:flex;z-index:9999';
+ const panel=document.createElement('div');panel.className='modal';panel.style.cssText='width:min(700px,95vw);max-height:90vh;overflow:auto';
+ const h=document.createElement('h2');h.textContent='Email accounts — '+st.name;
+ const hint=document.createElement('p');hint.className='muted';hint.textContent='Configure which mailbox belongs to this company. This does not authorize mailbox access yet. Incoming email reading and automatic imports will remain disabled until a secure provider connection is completed.';
+ const provider=document.createElement('select');for(const v of ['Gmail','Google Workspace','Microsoft 365','Outlook / Hotmail','IONOS','Other IMAP/SMTP'])provider.add(new Option(v,v));provider.value=st.rfEmailProvider||'IONOS';
+ const address=document.createElement('input');address.type='email';address.placeholder='company@example.com';address.value=st.rfEmailAddress||'';
+ const mode=document.createElement('select');[['off','Off — do not import'],['review','Review before saving (recommended)'],['auto','Automatic — only unambiguous matches']].forEach(([v,t])=>mode.add(new Option(t,v)));mode.value=st.rfEmailImportMode||'review';
+ const shared=document.createElement('input');shared.type='checkbox';shared.checked=!!st.rfEmailShared;
+ const routing=document.createElement('textarea');routing.rows=3;routing.placeholder='One routing address or domain per line, e.g. billing@client.com';routing.value=st.rfEmailRouting||'';
+ const status=document.createElement('p');status.className='muted';status.textContent='Connection status: Not connected. No emails are being read.';
+ const add=(label,control)=>{const l=document.createElement('label');l.style.cssText='display:block;margin:12px 0 5px;font-weight:600';l.textContent=label;panel.append(l,control)};
+ panel.append(h,hint);add('Email provider',provider);add('Company email address',address);add('Invoice import preference (takes effect after mailbox authorization)',mode);
+ const sharedLabel=document.createElement('label');sharedLabel.style.cssText='display:flex;gap:9px;align-items:center;margin:12px 0';sharedLabel.append(shared,document.createTextNode('This mailbox is shared by multiple companies'));panel.append(sharedLabel);
+ add('Company routing addresses / domains (for future matching)',routing);panel.append(status);
+ const saveBtn=document.createElement('button');saveBtn.className='primary';saveBtn.textContent='Save email preferences';saveBtn.onclick=()=>{
+  const email=address.value.trim();if(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){address.setCustomValidity('Enter a valid email address');address.reportValidity();address.setCustomValidity('');return}
+  const old=[st.rfEmailProvider,st.rfEmailAddress,st.rfEmailImportMode,st.rfEmailShared,st.rfEmailRouting];
+  st.rfEmailProvider=provider.value;st.rfEmailAddress=email;st.rfEmailImportMode=mode.value;st.rfEmailShared=shared.checked;st.rfEmailRouting=routing.value.trim();
+  if(!save()){[st.rfEmailProvider,st.rfEmailAddress,st.rfEmailImportMode,st.rfEmailShared,st.rfEmailRouting]=old;return}
+  bg.remove();render();
+ };
+ const close=document.createElement('button');close.className='light';close.textContent='Cancel';close.onclick=()=>bg.remove();panel.append(saveBtn,close);bg.append(panel);document.body.append(bg);
 }
 function rfViewConnections(){
  setHeader('Client Connections','Link each business to its own accounting or payment system.','');
