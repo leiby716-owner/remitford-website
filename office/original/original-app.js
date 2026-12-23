@@ -635,8 +635,8 @@ let queued=false;function decorate(){queued=false;for(let root of document.query
 ;
 (()=>{
 const norm=x=>String(x||'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
-function compose(number){const d=document.createElement('dialog');d.className='rf-mail-dialog';const h=document.createElement('h2');h.textContent='Send text';d.append(h);const mode=document.createElement('p');mode.textContent='Google Voice uses one dedicated side window. Keep Remitford open.';d.append(mode);function field(label,tag){const l=document.createElement('label');l.textContent=label;const e=document.createElement(tag);l.append(e);d.append(l);return e}const company=field('Sending company','select');company.add(new Option('Select company',''));for(const st of db.stores)company.add(new Option(st.name,st.id));const ids=[...new Set(db.payments.filter(x=>Object.entries(x).some(([k,v])=>/phone|mobile|cell/i.test(k)&&norm(v)===norm(number))).map(x=>String(x.storeId)))];if(ids.length===1)company.value=ids[0];else if(db.stores.length===1)company.value=String(db.stores[0].id);const to=field('To','input');to.value=number;to.readOnly=true;const msg=field('Message','textarea');msg.rows=5;const language=field('Language','select');language.add(new Option('English','en'));language.add(new Option('American Yiddish · אידיש','yi'));const updateTemplate=()=>{const st=db.stores.find(x=>String(x.id)===company.value);const name=st?.name||'the company';msg.value=language.value==='yi'?'א גוטן, דאס איז '+name+'. ביטע פארבינדט זיך מיט אונז וועגן אייער קאנטע. א דאנק.':'Hello, this is '+name+'. Please contact us regarding your account. Thank you.';msg.dir=language.value==='yi'?'rtl':'ltr'};language.onchange=updateTemplate;company.addEventListener('change',updateTemplate);updateTemplate();const note=document.createElement('p');d.append(note);function load(){const c=db.stores.find(s=>String(s.id)===company.value)?.rfVoice;note.textContent=c?.number?'Expected sending number: '+c.number:'Verify your sending number in Google Voice.'}company.onchange=load;load();function btn(label,fn){const b=document.createElement('button');b.type='button';b.className='light';b.textContent=label;b.onclick=fn;d.append(b)}btn('Continue to Google Voice',()=>{if(!company.value)return alert('Select company.');if(!msg.value.trim())return alert('Write a message.');const c=db.stores.find(s=>String(s.id)===company.value)?.rfVoice;const digits=norm(number);if(digits.length!==10)return alert('Invalid US phone number.');const url='https://voice.google.com/u/'+Number(c?.index??0)+'/messages?itemId='+encodeURIComponent('t.+1'+digits);msg.focus();msg.select();let copied=false;try{copied=document.execCommand('copy')}catch{};if(copied){note.textContent='Message copied. In Google Voice press Ctrl+V, then Send.';window.rfVoiceWindow(url);return;}if(navigator.clipboard?.writeText){navigator.clipboard.writeText(msg.value).then(()=>{note.textContent='Message copied. Click Open Google Voice below, then Ctrl+V and Send.';if(!d.querySelector('.rf-open-copied')){const b=document.createElement('button');b.type='button';b.className='light rf-open-copied';b.textContent='Open Google Voice';b.onclick=()=>window.rfVoiceWindow(url);d.append(b)}}).catch(()=>{note.textContent='Clipboard blocked. Press Ctrl+C, then Continue again.';msg.focus();msg.select()})}else{note.textContent='Clipboard blocked. Press Ctrl+C, then Continue again.'}});btn('Close',()=>d.close());document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal()}
-let pending=false;function decorate(){pending=false;for(const a of document.querySelectorAll('a[href^="https://voice.google.com/"]')){if(a.dataset.rfTextAdded)continue;const n=new URL(a.href).searchParams.get('a')?.split(',')[1];if(!n||norm(n).length!==10)continue;a.dataset.rfTextAdded='1';const b=document.createElement('button');b.type='button';b.className='light rf-text-link';b.style.cssText='font-size:11px;padding:3px 6px;margin-left:4px';b.textContent='Text';b.onclick=e=>{e.preventDefault();e.stopPropagation();const match=db.payments.find(p=>Object.entries(p).some(([k,v])=>/phone|mobile|cell/i.test(k)&&norm(v)===norm(n)));if(match)rfDraftMessage(match.id,'text');else compose(n)};a.after(b)}}function schedule(){if(!pending){pending=true;requestAnimationFrame(decorate)}}new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});schedule();})();;
+function compose(number){const d=document.createElement('dialog');d.className='rf-mail-dialog';const h=document.createElement('h2');h.textContent='Send text';d.append(h);const mode=document.createElement('p');mode.textContent='Google Voice uses one dedicated side window. Keep Remitford open.';d.append(mode);function field(label,tag){const l=document.createElement('label');l.textContent=label;const e=document.createElement(tag);l.append(e);d.append(l);return e}const company=field('Sending company','select');company.add(new Option('Select company',''));for(const st of db.stores)company.add(new Option(st.name,st.id));const ids=[...new Set(db.payments.filter(x=>Object.entries(x).some(([k,v])=>/phone|mobile|cell/i.test(k)&&norm(v)===norm(number))).map(x=>String(x.storeId)))];if(ids.length===1)company.value=ids[0];else if(db.stores.length===1)company.value=String(db.stores[0].id);const to=field('To','input');to.value=number;to.readOnly=true;const msg=field('Message','textarea');msg.rows=5;const language=field('Language','select');language.add(new Option('English','en'));language.add(new Option('American Yiddish · אידיש','yi'));const updateTemplate=()=>{const st=db.stores.find(x=>String(x.id)===company.value);const name=st?.name||'the company';msg.value=language.value==='yi'?'א גוטן, דאס איז '+name+'. ביטע פארבינדט זיך מיט אונז וועגן אייער קאנטע. א דאנק.':'Hello, this is '+name+'. Please contact us regarding your account. Thank you.';msg.dir=language.value==='yi'?'rtl':'ltr'};language.onchange=updateTemplate;company.addEventListener('change',updateTemplate);updateTemplate();const note=document.createElement('p');d.append(note);function load(){const c=db.stores.find(s=>String(s.id)===company.value)?.rfVoice;note.textContent=c?.number?'Expected sending number: '+c.number:'Verify your sending number in Google Voice.'}company.onchange=load;load();function btn(label,fn){const b=document.createElement('button');b.type='button';b.className='light';b.textContent=label;b.onclick=fn;d.append(b)}btn('Copy & open Google Voice',async()=>{if(!company.value)return alert('Select company.');const c=db.stores.find(s=>String(s.id)===company.value)?.rfVoice;await rfCopyAndOpenVoice(msg,number,c?.index??0,note,d)});btn('Close',()=>d.close());document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal()}
+let pending=false;function decorate(){pending=false;for(const a of document.querySelectorAll('a[href^="https://voice.google.com/"]')){if(a.dataset.rfTextAdded)continue;const n=new URL(a.href).searchParams.get('a')?.split(',')[1];if(!n||norm(n).length!==10)continue;a.dataset.rfTextAdded='1';const b=document.createElement('button');b.type='button';b.className='light rf-text-link';b.style.cssText='font-size:11px;padding:3px 6px;margin-left:4px';b.textContent='Text';b.onclick=e=>{e.preventDefault();e.stopPropagation();const match=db.payments.find(p=>Object.entries(p).some(([k,v])=>/phone|mobile|cell/i.test(k)&&norm(v)===norm(n)));if(match)rfDraftMessage(match.id,'text',n);else compose(n)};a.after(b)}}function schedule(){if(!pending){pending=true;requestAnimationFrame(decorate)}}new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});schedule();})();;
 
 window.rfVoiceWindow=url=>window.open(url,'RemitfordGoogleVoice');
 window.rfOneClickUpdate=()=>location.reload();
@@ -707,10 +707,49 @@ function rfEmailForAddress(address,storeId){
  const send=document.createElement('button');send.textContent='Open Email';send.onclick=()=>{if(!to.value.trim())return alert('Enter an email address');window.location.href='mailto:'+encodeURIComponent(to.value.trim())+'?subject='+encodeURIComponent(subject.value)+'&body='+encodeURIComponent(body.value)};
  const close=document.createElement('button');close.textContent='Close';close.onclick=()=>modal.remove();panel.append(heading,note,to,subject,body,send,close);modal.append(panel);document.body.append(modal);
 }
-function rfDraftMessage(id,preferredType){
+
+// Copy while the Remitford window still has focus, then open the exact recipient.
+function rfVoiceRecipient(raw){
+ const value=String(raw||'').trim();if(!/^[+\d().\s-]+$/.test(value))return '';
+ const digits=value.replace(/\D/g,'');
+ if(digits.length===10)return '+1'+digits;
+ if(digits.length===11&&digits.startsWith('1'))return '+'+digits;
+ if(value.startsWith('+')&&/^[1-9]\d{7,14}$/.test(digits))return '+'+digits;
+ return '';
+}
+function rfVoiceTextUrl(number,index){
+ const i=Number(index);return 'https://voice.google.com/u/'+(Number.isInteger(i)&&i>=0&&i<=9?i:0)+'/messages?itemId='+encodeURIComponent('t.'+number);
+}
+async function rfCopyTextArea(area){
+ area.focus();area.select();
+ try{if(document.execCommand('copy'))return true}catch(e){}
+ try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(area.value);return true}}catch(e){}
+ area.focus();area.select();return false;
+}
+async function rfCopyAndOpenVoice(area,raw,index,note,container){
+ const number=rfVoiceRecipient(raw);
+ if(!number){note.textContent='Enter a valid customer phone number.';return}
+ if(!area.value.trim()){note.textContent='Enter a message first.';return}
+ container.querySelector('.rf-voice-retry')?.remove();
+ const url=rfVoiceTextUrl(number,index);
+ const open=()=>window.open(url,'RemitfordGoogleVoice');
+ const copied=await rfCopyTextArea(area);
+ if(!copied){
+  note.textContent='Clipboard access was blocked. The message is selected. Press Ctrl+C, then click Open conversation.';
+ }else{
+  note.textContent='Message copied. Opening '+number+'. In Google Voice, verify the recipient, paste (Ctrl+V) and press Send. For a new recipient, choose Send a message and enter '+number+'.';
+  if(open())return;
+  note.textContent+=' Pop-up blocked; click Open conversation below.';
+ }
+ const retry=document.createElement('button');retry.type='button';retry.className='light rf-voice-retry';retry.textContent='Open conversation: '+number;
+ retry.onclick=()=>{if(open()){note.textContent='Google Voice opened for '+number+'. Verify the recipient, paste the message and press Send.';retry.remove()}};
+ container.append(retry);
+}
+
+function rfDraftMessage(id,preferredType,selectedPhone){
  const rr=accountRows(id),p=rr[0];if(!p)return;
  const company=stName(p.storeId)||'the company',balance=money(accountBalance(rr));
- const emailAddress=accountContactEmail(rr),phoneNumber=rr.find(x=>x.phone)?.phone||p.phone||'';
+ const emailAddress=accountContactEmail(rr),phoneNumber=selectedPhone||rr.find(x=>x.phone)?.phone||p.phone||'';
  const invoices=accountInvoices(rr);const ledger=invoices.slice(0,15).map(x=>({invoice:x.invoice,date:x.invoiceDate,original:x.original,paid:x.paid,balance:x.balance}));
  const ledgerEn=ledger.map(x=>'Invoice '+x.invoice+(x.date?' ('+x.date+')':'')+': billed '+money(x.original)+', paid '+money(x.paid)+', remaining '+money(x.balance)).join('\n');
  const ledgerYi=ledger.map(x=>'ביל '+x.invoice+(x.date?' ('+x.date+')':'')+': אריגינעל '+money(x.original)+', באצאלט '+money(x.paid)+', איבעריג '+money(x.balance)).join('\n');
@@ -755,18 +794,15 @@ function rfDraftMessage(id,preferredType){
  type.onchange=()=>{recipient.type=type.value==='text'?'tel':'email';recipient.value=type.value==='text'?phoneNumber:emailAddress;recipient.placeholder=type.value==='text'?'Customer phone number':'Customer email address';update()};language.onchange=update;update();if(blocked){note.textContent='Account is marked disputed or on hold. Review the account before contacting the customer.';}
  const actions=document.createElement('div');actions.className='modalactions';
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>modal.remove();
- const copy=document.createElement('button');copy.className='light';copy.textContent='Copy';copy.onclick=async()=>{try{await navigator.clipboard.writeText(area.value);copy.textContent='Copied'}catch(e){area.select();alert('Select and copy the message.')}};
- const send=document.createElement('button');send.className='primary';send.textContent='Send';
+ const copy=document.createElement('button');copy.className='light';copy.textContent='Copy';copy.onclick=async()=>{if(await rfCopyTextArea(area))copy.textContent='Copied';else note.textContent='Message selected. Press Ctrl+C to copy.'};
+ const send=document.createElement('button');send.className='primary';send.textContent=preferredType==='text'?'Copy & open Google Voice':'Send';
  send.onclick=async()=>{if(blocked){alert('This account is on hold or disputed. Review before contacting the customer.');return}
  if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');window.location.href='mailto:'+encodeURIComponent(recipient.value.trim())+'?subject='+encodeURIComponent(language.value==='yi'?'וועגן אייער קאנטע - '+company:subject)+'&body='+encodeURIComponent(area.value);return}
- const number=String(recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add the customer phone number first.');
- window.postMessage({source:'remitford-voice-bridge',action:'compose',phone:number,message:area.value,storeId:String(p.storeId)},location.origin);const voiceIndex=Number(db.stores.find(st=>String(st.id)===String(p.storeId))?.rfVoice?.index??0);const popup=window.open('https://voice.google.com/u/'+(Number.isInteger(voiceIndex)&&voiceIndex>=0&&voiceIndex<=9?voiceIndex:0)+'/messages','remitfordGoogleVoice');let copied=false;
- try{await navigator.clipboard.writeText(area.value);copied=true}catch(e){area.focus();area.select();}
- note.textContent=copied?'Message copied. In Google Voice, choose '+number+', paste the message and press Send. It has NOT been sent yet.':'Google Voice opened. Copy the selected message, choose '+number+', paste it and press Send there. It has NOT been sent yet.';
- if(!popup)note.textContent+=' Allow pop-ups for Remitford to open Google Voice.';
+ const voiceIndex=db.stores.find(st=>String(st.id)===String(p.storeId))?.rfVoice?.index??0;
+ await rfCopyAndOpenVoice(area,recipient.value,voiceIndex,note,actions);
  };
  const call=document.createElement('button');call.className='light';call.textContent='Call';call.onclick=()=>{const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add a customer phone number first.');if(typeof window.rfConfirmVoiceCall==='function')window.rfConfirmVoiceCall(number,p.storeId);else window.open('https://voice.google.com/u/0/calls?a=nc,'+encodeURIComponent(number),'remitfordGoogleVoice');note.textContent='Confirm the call in Google Voice.';};
- actions.append(close,send,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
+ actions.append(close,copy,send,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
 }
 
 function rfQuickSearch(){
