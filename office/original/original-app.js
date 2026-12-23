@@ -869,11 +869,21 @@ function rfClientPayment(sid){
  const cancel=document.createElement('button');cancel.className='light';cancel.textContent='Cancel';cancel.onclick=()=>bg.remove();
  panel.append(h,method,instructions,link,note,ok,cancel);bg.append(panel);document.body.append(bg);
 }
-function rfImportEmailInvoice(){
+function rfImportEmailInvoice(raw){
  if(window.rfReadOnly)return;
  const sid=document.getElementById('rfConnectionStore')?.value||defaultStore(),st=store(sid);if(!st)return alert('Choose a client company');
- const raw=prompt('Paste invoice details from an email, one field per line:\\nCustomer: ABC Grocery\\nInvoice: 1001\\nAmount: 150.00\\nDate: 2026-12-20\\nDue: 2027-01-20\\nDescription: Supplies');
- if(raw===null)return;
+ if(typeof raw!=='string'){
+   const bg=document.createElement('div');bg.className='modalbg show';bg.style.cssText='display:flex;z-index:9999';
+   const panel=document.createElement('div');panel.className='modal';panel.style.cssText='width:min(720px,94vw);max-height:90vh;overflow:auto';
+   const h=document.createElement('h2');h.textContent='Import invoice from email';
+   const help=document.createElement('p');help.textContent='Paste invoice details below. Nothing is saved until you review and confirm. Your mailbox is not connected yet.';
+   const input=document.createElement('textarea');input.rows=12;input.style.cssText='width:100%;min-height:220px;box-sizing:border-box';input.placeholder='Customer: ABC Grocery\\nInvoice: 1001\\nAmount: 150.00\\nDate: 2026-12-20\\nDue: 2027-01-20\\nDescription: Supplies';
+   const status=document.createElement('p');status.style.color='#a32323';
+   const ok=document.createElement('button');ok.className='primary';ok.textContent='Review invoice';ok.onclick=()=>{if(!input.value.trim()){status.textContent='Paste invoice details first.';return}bg.remove();rfImportEmailInvoice(input.value)};
+   const cancel=document.createElement('button');cancel.className='light';cancel.textContent='Cancel';cancel.onclick=()=>bg.remove();
+   panel.append(h,help,input,status,ok,cancel);bg.append(panel);document.body.append(bg);input.focus();return;
+ }
+
  const data={};for(const line of raw.split(/\r?\n/)){const m=line.match(/^\s*(customer|invoice|amount|date|due|description|email|phone|account)\s*:\s*(.*)$/i);if(m)data[m[1].toLowerCase()]=m[2].trim()}
  if(!data.customer||!data.invoice||!data.amount)return alert('Customer, invoice and amount are required. Check the email and try again.');
  const amount=Number(data.amount.replace(/[$,]/g,''));if(!Number.isFinite(amount)||amount<=0)return alert('Invalid amount');
