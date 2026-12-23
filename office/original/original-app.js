@@ -703,8 +703,8 @@ function rfEmailForAddress(address,storeId){
  const heading=document.createElement('h2');heading.textContent='Email';const to=document.createElement('input');to.type='email';to.value=address;to.style.width='100%';
  const subject=document.createElement('input');subject.placeholder='Subject';subject.style.width='100%';
  const body=document.createElement('textarea');body.rows=8;body.style.width='100%';
- const note=document.createElement('p');note.className='muted small';note.textContent='No matching account was found. Enter the message manually; your email application will open to send.';
- const send=document.createElement('button');send.textContent='Open Email';send.onclick=()=>{if(!to.value.trim())return alert('Enter an email address');window.location.href='mailto:'+encodeURIComponent(to.value.trim())+'?subject='+encodeURIComponent(subject.value)+'&body='+encodeURIComponent(body.value)};
+ const note=document.createElement('p');note.className='muted small';note.textContent='No matching account was found. Enter your message and choose a verified sender.';
+ const send=document.createElement('button');send.textContent='Send email';send.onclick=()=>{if(!to.value.trim())return alert('Enter an email address');rfOpenEmailDraft(to.value,subject.value,body.value,storeId)};
  const close=document.createElement('button');close.textContent='Close';close.onclick=()=>modal.remove();panel.append(heading,note,to,subject,body,send,close);modal.append(panel);document.body.append(modal);
 }
 
@@ -795,9 +795,9 @@ function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
  const actions=document.createElement('div');actions.className='modalactions';
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>modal.remove();
  const copy=document.createElement('button');copy.className='light';copy.textContent='Copy';copy.onclick=async()=>{if(await rfCopyTextArea(area))copy.textContent='Copied';else note.textContent='Message selected. Press Ctrl+C to copy.'};
- const send=document.createElement('button');send.className='primary';send.textContent=preferredType==='text'?'Copy & open Google Voice':'Open email draft';
+ const send=document.createElement('button');send.className='primary';send.textContent=preferredType==='text'?'Copy & open Google Voice':'Send email';
  send.onclick=async()=>{if(blocked){alert('This account is on hold or disputed. Review before contacting the customer.');return}
- if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');rfOpenEmailDraft(recipient.value,language.value==='yi'?'וועגן אייער קאנטע - '+company:subject,area.value);return}
+ if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');const subjectLine=language.value==='yi'?'וועגן אייער קאנטע - '+company:subject;const from=rfMailbox(store(p.storeId)).email;if(!window.rfMailOwner){note.textContent='Direct email is currently available to the office owner only.';return}if(!from){rfComposeCompany(p.storeId,recipient.value,subjectLine,area.value);return}await rfSendDirect(from,recipient.value,subjectLine,area.value,send,note);return}
  const voiceIndex=db.stores.find(st=>String(st.id)===String(p.storeId))?.rfVoice?.index??0;
  await rfCopyAndOpenVoice(area,recipient.value,voiceIndex,note,actions);
  };
@@ -1021,17 +1021,34 @@ function rfOpenMailbox(st){
  if(!box.url){rfStoreEmailSettings(st.id);return}
  window.open(box.url,'_blank','noopener,noreferrer');
 }
-function rfOpenEmailDraft(to,subject,body){
+function rfEmailSetupNotice(){
+ return 'One-time connection: add your Brevo delivery API key securely in Supabase and verify your sending address. You will not need to repeat this for each email.';
+}
+async function rfMailRequest(data){
+ if(!window.rfMailService)throw Error('Refresh Remitford to load direct email.');
+ return window.rfMailService(data);
+}
+async function rfSendDirect(from,to,subject,body,button,note){
+ if(!from){note.textContent='Choose a verified sending email address.';return false}
+ if(!to.trim()||!subject.trim()||!body.trim()){note.textContent='Complete the recipient, subject and message.';return false}
+ button.disabled=true;button.textContent='Sending…';note.textContent='Contacting the email delivery service…';
+ try{
+  const result=await rfMailRequest({action:'send',from,to:to.trim(),subject,body});
+  if(!result?.accepted)throw Error('No send confirmation received.');
+  button.textContent='Sent to mail service';note.textContent='Accepted for delivery to '+to.trim()+'. Delivery to the recipient inbox is not yet confirmed.';return true;
+ }catch(e){button.disabled=false;button.textContent='Send email';note.textContent=e.message;return false}
+}
+function rfOpenEmailDraft(to,subject,body,sid){
  if(window.rfReadOnly)return;
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(to).trim()))return alert('Enter a valid email address.');
- location.href='mailto:'+encodeURIComponent(String(to).trim())+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+ if(!window.rfMailOwner){alert('The office owner must enable direct sending for workers.');return}
+ rfComposeCompany(sid,to,subject,body);
 }
 function rfEmailCenter(){
  if(window.rfReadOnly)return;
- setHeader('Email','Your business mailboxes and customer messages.','');
+ setHeader('Email','Send business emails and open your inbox.','<button class="primary" onclick="rfComposeCompany()">+ New email</button>');
  const app=document.getElementById('app');
- app.innerHTML='<section class="card rf-email-center"><h2>Business email</h2><p class="muted">Open your mailbox to read, reply and send. Inbox synchronization inside Remitford is not connected yet.</p><div id="rfMailboxes" class="rf-mailboxes"></div></section><section class="card"><h2>Email a customer</h2><input id="rfQuickSearch" placeholder="Search for a customer, invoice or phone number" aria-label="Search customers" style="width:100%;max-width:650px;padding:12px"><div id="rfEmailResults"></div></section>';
- const host=document.getElementById('rfMailboxes');
+ app.innerHTML='<section class="card rf-email-center"><h2>Business email</h2><p class="muted">Send directly using a verified address. Open your mailbox to read replies. In-app inbox synchronization is not yet connected.</p><div id="rfMailStatus" class="notice" style="margin:10px 0">Checking email delivery…</div><div id="rfMailboxes" class="rf-mailboxes"></div></section><section class="card"><h2>Email a customer</h2><input id="rfQuickSearch" placeholder="Search for a customer, invoice or phone number" aria-label="Search customers" style="width:100%;max-width:650px;padding:12px"><div id="rfEmailResults"></div></section>';
+ const host=document.getElementById('rfMailboxes');const status=document.getElementById('rfMailStatus');if(window.rfMailOwner){rfMailRequest({action:'status'}).then(x=>{status.textContent=x.connected&&x.senders.length?'Direct sending ready · '+x.senders.length+' verified sender(s).':rfEmailSetupNotice()+' '+(x.message||'');if(!x.connected||!x.senders.length){const link=document.createElement('a');link.href='https://supabase.com/dashboard/project/zitfopzligtwvzvljozb/functions/secrets';link.target='_blank';link.rel='noopener noreferrer';link.textContent=' Open secure setup';status.append(link)}}).catch(e=>status.textContent=e.message)}else status.textContent='Direct sending is currently available to the office owner only.';
  for(const st of db.stores){
   const box=rfMailbox(st),card=document.createElement('div');card.className='rf-mailbox-card';
   const title=document.createElement('h3');title.textContent=st.name;
@@ -1057,17 +1074,31 @@ function rfEmailCenter(){
 }
 window.rfComposeCompany=function(sid,to='',subject='',body=''){
  if(window.rfReadOnly)return;
- const st=store(sid);if(!st)return alert('Choose a company first.');
+ if(!window.rfMailOwner)return alert('Direct sending is currently enabled for the office owner only.');
+ const st=store(sid);
  const bg=document.createElement('div');bg.className='modalbg show';const panel=document.createElement('div');panel.className='modal';
- const title=document.createElement('h2');title.textContent='New email · '+st.name;
- const note=document.createElement('p');note.className='muted small';note.textContent='From: '+(rfMailbox(st).email||'Choose your sending account in your email app')+'. Verify the sender before sending.';
- const fields=[['Recipient','input',to],['Subject','input',subject],['Message','textarea',body]].map(([label,tag,val])=>{const l=document.createElement('label');l.style.display='block';l.textContent=label;const e=document.createElement(tag);e.value=val;e.style.width='100%';if(tag==='textarea')e.rows=8;l.append(e);panel.append(l);return e});
- fields[0].type='email';panel.prepend(title,note);
+ const title=document.createElement('h2');title.textContent='New email'+(st?' · '+st.name:'');
+ const note=document.createElement('p');note.className='muted small';note.setAttribute('role','status');note.textContent='Loading verified sender addresses…';
+ const fromLabel=document.createElement('label');fromLabel.style.display='block';fromLabel.textContent='From';const from=document.createElement('select');from.style.width='100%';from.disabled=true;from.add(new Option('Loading…',''));fromLabel.append(from);
+ panel.append(title,note,fromLabel);
+ const fields=[['To','input',to],['Subject','input',subject],['Message','textarea',body]].map(([label,tag,val])=>{const l=document.createElement('label');l.style.display='block';l.textContent=label;const e=document.createElement(tag);e.value=val;e.style.width='100%';if(tag==='textarea')e.rows=9;l.append(e);panel.append(l);return e});
+ fields[0].type='email';
  const actions=document.createElement('div');actions.className='modalactions';
  const cancel=document.createElement('button');cancel.className='light';cancel.textContent='Close';cancel.onclick=()=>bg.remove();
- const send=document.createElement('button');send.className='primary';send.textContent='Open email draft';send.onclick=()=>rfOpenEmailDraft(fields[0].value,fields[1].value,fields[2].value);
- const inbox=document.createElement('button');inbox.className='light';inbox.textContent='Open inbox';inbox.onclick=()=>rfOpenMailbox(st);
- actions.append(cancel,inbox,send);panel.append(actions);bg.append(panel);document.body.append(bg);
+ const send=document.createElement('button');send.type='button';send.className='primary';send.textContent='Send email';send.disabled=true;
+ const setup=document.createElement('a');setup.href='https://supabase.com/dashboard/project/zitfopzligtwvzvljozb/functions/secrets';setup.target='_blank';setup.rel='noopener noreferrer';setup.textContent='One-time setup';setup.hidden=true;
+ send.onclick=async()=>{const ok=await rfSendDirect(from.value,fields[0].value,fields[1].value,fields[2].value,send,note);if(ok){from.disabled=true;for(const f of fields)f.readOnly=true}};
+ actions.append(cancel,setup,send);panel.append(actions);bg.append(panel);document.body.append(bg);
+ rfMailRequest({action:'status'}).then(x=>{
+  from.replaceChildren();from.add(new Option('Choose verified sender',''));
+  for(const item of x.senders||[])from.add(new Option((item.name?item.name+' — ':'')+item.email,item.email));
+  if(!x.connected||!x.senders?.length){note.textContent=rfEmailSetupNotice()+' '+(x.message||'');setup.hidden=false;return}
+  from.disabled=false;send.disabled=false;
+  const preferred=rfMailbox(st).email;
+  const exact=x.senders.find(item=>item.email.toLowerCase()===preferred.toLowerCase());
+  if(exact)from.value=exact.email;else if(!preferred&&x.senders.length===1)from.value=x.senders[0].email;
+  note.textContent='Ready to send. Your selected verified address will be used as the sender.';
+ }).catch(e=>{note.textContent=e.message;setup.hidden=false});
 };
 window.rfCompanyEmailSettings=function(){
  if(window.rfReadOnly)return;
