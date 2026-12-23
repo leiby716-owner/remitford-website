@@ -889,9 +889,16 @@ function rfStoreEmailSettings(sid){
  const bg=document.createElement('div');bg.className='modalbg show';const panel=document.createElement('div');panel.className='modal';
  const h=document.createElement('h2');h.textContent='Store email — '+st.name;
  const provider=document.createElement('select');for(const v of ['IONOS','Gmail','Google Workspace','Microsoft 365','Outlook / Hotmail','Yahoo','Other IMAP/SMTP'])provider.add(new Option(v,v));provider.value=st.rfEmailProvider||(String(st.rfEmail?.provider||'').includes('Microsoft')?'Microsoft 365':String(st.rfEmail?.provider||'').includes('Gmail')?'Gmail':'IONOS');
- const address=document.createElement('input');address.type='email';address.placeholder='Store email address';address.value=st.rfEmailAddress||st.rfEmail?.address||'';
+ const address=document.createElement('input');address.type='email';address.dir='ltr';address.placeholder='Store email address';address.value=st.rfEmailAddress||st.rfEmail?.address||'';
  const hint=document.createElement('p');hint.className='muted small';hint.textContent='Choose the email provider and address. You can open its inbox from Email. In-app synchronization requires a separate secure authorization.';
- const saveBtn=document.createElement('button');saveBtn.className='primary';saveBtn.textContent='Save email settings';saveBtn.onclick=()=>{const email=address.value.trim();if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return alert('Enter a valid email address');const old=[st.rfEmailProvider,st.rfEmailAddress];st.rfEmailProvider=provider.value;st.rfEmailAddress=email;if(!save()){[st.rfEmailProvider,st.rfEmailAddress]=old;return}bg.remove();render()};
+ const saveBtn=document.createElement('button');saveBtn.className='primary';saveBtn.textContent='Save store email';saveBtn.onclick=()=>{const raw=address.value.trim();
+ const email=raw.replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,'').trim().replace(/^mailto:/i,'').trim();
+ address.value=email;
+ if((raw&&!email)||address.validity.typeMismatch||(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))){
+   address.setCustomValidity('Use one store email, like name@example.org. Check for spaces or extra punctuation.');
+   address.reportValidity();address.setCustomValidity('');address.focus();return;
+ }
+ const old=[st.rfEmailProvider,st.rfEmailAddress];st.rfEmailProvider=provider.value;st.rfEmailAddress=email;if(!save()){[st.rfEmailProvider,st.rfEmailAddress]=old;return}bg.remove();render()};
  const close=document.createElement('button');close.className='light';close.textContent='Cancel';close.onclick=()=>bg.remove();
  panel.append(h,provider,address,hint,saveBtn,close);bg.append(panel);document.body.append(bg);
 }
