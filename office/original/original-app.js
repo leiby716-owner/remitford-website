@@ -841,7 +841,7 @@ function rfCommandCenter(){
 function rfSimpleHome(){
  const t=totals(),due=calls().filter(p=>p.nextCall<=today()),outstanding=db.stores.reduce((sum,s)=>sum+owedForStore(s.id),0);
  const advanced=viewDashboard();setHeader('Home','Your work, organized.','');
- return '<div class="metrics rf-home-metrics">'+metric('Outstanding',money(outstanding))+metric('Collected',money(t.collected))+metric('Follow-ups due',String(due.length))+metric('Clients',String(db.stores.length))+'</div>'+rfCommandCenter()+'<details class="rf-home-advanced"><summary>Detailed reports and financial dashboard</summary>'+advanced+'</details>';
+ return '<div class="metrics rf-home-metrics">'+metric('Outstanding',money(outstanding))+metric('Collected',money(t.collected))+metric('Follow-ups due',String(due.length))+metric('Customers',String(accountGroups(db.payments.filter(p=>p.customer)).size))+'</div>'+rfCommandCenter()+'<details class="rf-home-advanced"><summary>Detailed reports and financial dashboard</summary>'+advanced+'</details>';
 }
 
 function rfQuickHome(){
