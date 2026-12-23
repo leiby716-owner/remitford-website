@@ -157,6 +157,7 @@ async function docOp(mode,fn){return window.rfCloudDocument(mode,fn)}
 function accountInvoices(rr){
   const map=new Map();
   for(const p of rr){
+    if(p.transactionType==='EXTERNAL_PAYMENT')continue;
     const key=String(p.invoice||p.id);
     if(!map.has(key))map.set(key,{invoice:p.invoice||'—',invoiceDate:p.invoiceDate||'',original:0,paid:0,rows:[]});
     const v=map.get(key);v.rows.push(p);
@@ -871,20 +872,25 @@ function rfClientPayment(sid){
 }
 
 
+function rfDonorFuseReport(sid){
+ const rows=db.payments.filter(x=>String(x.storeId)===String(sid)&&x.transactionType==='EXTERNAL_PAYMENT');
+ const bg=document.createElement('div');bg.className='modalbg show';bg.style.cssText='display:flex;z-index:9999';const panel=document.createElement('div');panel.className='modal';panel.style.cssText='width:min(1100px,97vw);max-height:90vh;overflow:auto';const h=document.createElement('h2');h.textContent='DonorFuse imported payment report';const totals=document.createElement('p');totals.textContent=rows.length+' payments | Payment amount: '+money(rows.reduce((a,x)=>a+num(x.externalAmount),0))+' | Credited: '+money(rows.reduce((a,x)=>a+num(x.externalCredited),0))+' | Your pay: '+money(rows.reduce((a,x)=>a+num(x.externalYourPay),0));const wrap=document.createElement('div');wrap.style.cssText='overflow:auto;max-height:60vh';const table=document.createElement('table');const fields=[['customer','Customer'],['hebrewName','Hebrew name'],['externalDonorId','DonorFuse ID'],['externalPaymentId','Payment ID'],['externalAmount','Payment amount'],['externalCredited','Credited'],['externalYourPay','Your pay'],['externalCampaign','Campaign'],['externalMethod','Method'],['externalReference','Reference'],['invoiceDate','Date'],['externalWeekEnding','Week ending'],['externalCalled','Called'],['externalEntered','Entered'],['externalCollector','Collector'],['phone','Phone'],['email','Email']];const head=document.createElement('tr');fields.forEach(([,label])=>{const th=document.createElement('th');th.textContent=label;head.append(th)});table.append(head);rows.forEach(x=>{const tr=document.createElement('tr');fields.forEach(([key])=>{const td=document.createElement('td');td.textContent=['externalAmount','externalCredited','externalYourPay'].includes(key)?money(x[key]):String(x[key]||'—');tr.append(td)});table.append(tr)});wrap.append(table);const hint=document.createElement('p');hint.textContent='Phone and email show only when supplied by the source or already saved in Remitford. This report does not represent unpaid charges.';const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>bg.remove();panel.append(h,totals,hint,wrap,close);bg.append(panel);document.body.append(bg);
+}
 function rfBulkImportAccounts(){
  if(window.rfReadOnly)return;
  const bg=document.createElement('div');bg.className='modalbg show';bg.style.cssText='display:flex;z-index:9999';
  const panel=document.createElement('div');panel.className='modal';panel.style.cssText='width:min(880px,96vw);max-height:90vh;overflow:auto';
  const h=document.createElement('h2');h.textContent='Import customer accounts, invoices & DonorFuse payments';
- const help=document.createElement('p');help.textContent='Upload CSV or Excel (.xlsx). DonorFuse Collector Weekly files are read from the Lines sheet; Weeks totals are not imported. Review everything before saving.';
+ const help=document.createElement('p');help.textContent='Upload CSV or Excel (.xlsx). DonorFuse Lines and Weeks are both read. Every source field is preserved, and totals are displayed. Phone/email cannot be imported unless the source file includes them.';
  const select=document.createElement('select');db.stores.forEach(st=>select.add(new Option(st.name,st.id)));select.value=document.getElementById('rfConnectionStore')?.value||defaultStore();
+ const report=document.createElement('button');report.className='light';report.textContent='View imported DonorFuse report';report.onclick=()=>rfDonorFuseReport(select.value);
  const file=document.createElement('input');file.type='file';file.accept='.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
  const status=document.createElement('p');status.setAttribute('role','status');
  const preview=document.createElement('div');preview.style.cssText='max-height:280px;overflow:auto;margin:10px 0';
  const review=document.createElement('button');review.className='light';review.textContent='Preview file';
  const commit=document.createElement('button');commit.className='primary';commit.textContent='Import approved rows';commit.disabled=true;
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>bg.remove();
- let prepared=[],mode='';
+ let prepared=[],mode='',summaryRows=[];
  const normalize=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
  const val=(obj,...names)=>{for(const n of names){const v=obj[normalize(n)];if(v!==undefined&&String(v).trim())return String(v).trim()}return ''};
  const moneyNum=x=>{let v=String(x??'').trim();if(/^\(.*\)$/.test(v))v='-'+v.slice(1,-1);return Number(v.replace(/[$,\s]/g,''))};
@@ -894,29 +900,29 @@ function rfBulkImportAccounts(){
    if(!window.XLSX){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';script.onload=resolve;script.onerror=()=>reject(Error('Excel reader could not load. Check internet access.'));document.head.append(script)})}
    const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
    const name=wb.SheetNames.find(x=>x.toLowerCase()==='lines')||wb.SheetNames[0];
-   return {lines:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:false}),sheet:name};
+   return {lines:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:false}),sheet:name,summary:wb.SheetNames.some(x=>x.toLowerCase()==='weeks')?XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames.find(x=>x.toLowerCase()==='weeks')],{header:1,defval:'',raw:false}):[]};
   }
   return {lines:parseCSV((await f.text()).replace(/^\uFEFF/,'')),sheet:'CSV'};
  }
  const existingPaymentKey=(sid,id)=>db.payments.some(p=>String(p.storeId)===String(sid)&&String(p.externalPaymentId||'')===String(id));
  review.onclick=async()=>{
-  commit.disabled=true;prepared=[];preview.textContent='';if(!file.files?.[0]){status.textContent='Choose a CSV or Excel file.';return}
+  commit.disabled=true;prepared=[];summaryRows=[];preview.textContent='';if(!file.files?.[0]){status.textContent='Choose a CSV or Excel file.';return}
   try{
    const f=file.files[0];if(f.size>10*1024*1024)throw Error('File exceeds 10 MB.');
-   const loaded=await loadRows(f),lines=loaded.lines;if(lines.length<2)throw Error('No data rows found.');
+   const loaded=await loadRows(f),lines=loaded.lines;summaryRows=loaded.summary||[];if(lines.length<2)throw Error('No data rows found.');
    const headers=lines.shift().map(normalize),sid=select.value,seen=new Set();
    mode=headers.includes('donorfusedonor')&&headers.includes('payment')&&headers.includes('credited')?'donorfuse':'invoice';
    for(let i=0;i<lines.length;i++){
     const obj={};headers.forEach((key,j)=>obj[key]=lines[i][j]??'');
     if(mode==='donorfuse'){
      const customer=val(obj,'Donor'),donorId=val(obj,'DonorFuse donor'),paymentId=val(obj,'Payment'),kind=val(obj,'Kind');
-     const amount=moneyNum(val(obj,'Payment amount')),credited=moneyNum(val(obj,'Credited')),hebrew=val(obj,'Hebrew name');
+     const amount=moneyNum(val(obj,'Payment amount')),credited=moneyNum(val(obj,'Credited')),pay=moneyNum(val(obj,'Your pay')),hebrew=val(obj,'Hebrew name');
      if(!customer||!donorId||!paymentId||!Number.isFinite(amount)||amount<=0||!Number.isFinite(credited)){prepared.push({line:i+2,error:'Missing donor, payment ID, or valid amounts'});continue}
      if(kind.toLowerCase()!=='payment'){prepared.push({line:i+2,error:'Non-payment entry requires manual review'});continue}
      const key='donorfuse:'+paymentId;
      if(seen.has(key)){prepared.push({line:i+2,error:'Duplicate payment in this file'});continue}seen.add(key);
      if(existingPaymentKey(sid,key)){prepared.push({line:i+2,error:'Payment already imported'});continue}
-     prepared.push({line:i+2,sid,customer,donorId,paymentId:key,value:amount,credited,hebrew,campaign:val(obj,'Campaign'),method:val(obj,'Method'),reference:val(obj,'Reference'),date:val(obj,'Date'),collector:val(obj,'Collector'),kind:'donorfuse'});
+     prepared.push({line:i+2,sid,customer,donorId,paymentId:key,value:amount,credited,pay:Number.isFinite(pay)?pay:0,hebrew,campaign:val(obj,'Campaign'),method:val(obj,'Method'),reference:val(obj,'Reference'),date:val(obj,'Date'),weekEnding:val(obj,'Week ending'),called:val(obj,'Called'),entered:val(obj,'Entered'),collector:val(obj,'Collector'),sourceFields:Object.fromEntries(Object.entries(obj)),kind:'donorfuse'});
     }else{
      const customer=val(obj,'customer','customer name','name','debtor'),invoice=val(obj,'invoice','invoice number','invoice no','bill number','charge id'),account=val(obj,'account','account number','customer id'),type=val(obj,'type','transaction type','entry type').toLowerCase(),value=moneyNum(val(obj,'amount','charge','invoice amount','total','payment amount','credit amount'));
      if(!customer||!invoice||!Number.isFinite(value)||value===0){prepared.push({line:i+2,error:'Missing customer, invoice, or amount'});continue}
@@ -926,9 +932,10 @@ function rfBulkImportAccounts(){
      prepared.push({line:i+2,sid,customer,account,invoice,value,isCredit:type.includes('credit')||value<0,phone:val(obj,'phone'),email:val(obj,'email'),address:val(obj,'address'),date:val(obj,'date','invoice date'),due:val(obj,'due date','due'),description:val(obj,'description','notes'),kind:'invoice'});
     }
    }
-   const valid=prepared.filter(x=>!x.error);status.textContent=loaded.sheet+': '+valid.length+' '+(mode==='donorfuse'?'payments':'invoices/credits')+' ready; '+(prepared.length-valid.length)+' skipped. '+(mode==='donorfuse'?'Payments are saved as external payment history, not new charges.':'');
-   const table=document.createElement('table');table.style.width='100%';const tr=document.createElement('tr');['Row','Customer','ID','Amount','Result'].forEach(t=>{const th=document.createElement('th');th.textContent=t;tr.append(th)});table.append(tr);
-   prepared.slice(0,100).forEach(x=>{const tr=document.createElement('tr');[x.line,x.customer||'—',x.paymentId||x.invoice||'—',x.value===undefined?'—':money(x.value),x.error||'Ready'].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.append(td)});table.append(tr)});preview.append(table);commit.disabled=!valid.length;
+   const valid=prepared.filter(x=>!x.error);status.textContent=loaded.sheet+': '+valid.length+' '+(mode==='donorfuse'?'payments':'invoices/credits')+' ready; '+(prepared.length-valid.length)+' skipped. '+(mode==='donorfuse'?'Payment amount: '+money(valid.reduce((a,x)=>a+x.value,0))+' | Credited: '+money(valid.reduce((a,x)=>a+x.credited,0))+' | Your pay: '+money(valid.reduce((a,x)=>a+x.pay,0))+'. Payments are history, not charges.':'');
+   if(summaryRows.length){const sum=document.createElement('div');sum.style.cssText='padding:10px;border:1px solid #ccd6e0;border-radius:6px;margin-bottom:10px';const heading=document.createElement('strong');heading.textContent='Original Weeks summary (from spreadsheet)';sum.append(heading);const t=document.createElement('table');summaryRows.forEach(row=>{const tr=document.createElement('tr');row.forEach(v=>{const td=document.createElement('td');td.textContent=String(v??'');tr.append(td)});t.append(tr)});sum.append(t);preview.append(sum)}
+   const table=document.createElement('table');table.style.width='100%';const tr=document.createElement('tr');['Row','Customer','ID','Payment amount','Credited','Your pay','Result'].forEach(t=>{const th=document.createElement('th');th.textContent=t;tr.append(th)});table.append(tr);
+   prepared.slice(0,100).forEach(x=>{const tr=document.createElement('tr');[x.line,x.customer||'—',x.paymentId||x.invoice||'—',x.value===undefined?'—':money(x.value),x.credited===undefined?'—':money(x.credited),x.pay===undefined?'—':money(x.pay),x.error||'Ready'].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.append(td)});table.append(tr)});preview.append(table);commit.disabled=!valid.length;
   }catch(e){status.textContent='Import preview failed: '+e.message}
  };
  commit.onclick=()=>{
@@ -939,7 +946,7 @@ function rfBulkImportAccounts(){
    if(x.kind==='donorfuse'){
     if(existingPaymentKey(x.sid,x.paymentId))continue;
     const match=db.payments.find(p=>String(p.storeId)===String(x.sid)&&String(p.externalDonorId||'')===String(x.donorId));
-    const record={...(match||{}),id:uid(),storeId:x.sid,customer:match?.customer||x.customer,account:match?.account||x.donorId,externalDonorId:x.donorId,externalPaymentId:x.paymentId,hebrewName:x.hebrew,invoice:'',owed:0,paid:0,status:'External Payment',transactionType:'EXTERNAL_PAYMENT',externalAmount:x.value,externalCredited:x.credited,externalCampaign:x.campaign,externalMethod:x.method,externalReference:x.reference,invoiceDate:rfDateInput(x.date)||today(),notes:'DonorFuse payment '+x.paymentId+' | '+x.campaign+' | '+x.method+' | '+x.reference+' | Credited '+money(x.credited)+' | '+x.hebrew};
+    const record={...(match||{}),id:uid(),storeId:x.sid,customer:match?.customer||x.customer,account:match?.account||x.donorId,externalDonorId:x.donorId,externalPaymentId:x.paymentId,hebrewName:x.hebrew,invoice:'',owed:0,paid:0,status:'External Payment',transactionType:'EXTERNAL_PAYMENT',externalAmount:x.value,externalCredited:x.credited,externalYourPay:x.pay,externalWeekEnding:x.weekEnding,externalCalled:x.called,externalEntered:x.entered,externalCollector:x.collector,externalSourceFields:x.sourceFields,externalCampaign:x.campaign,externalMethod:x.method,externalReference:x.reference,invoiceDate:rfDateInput(x.date)||today(),notes:'DonorFuse payment '+x.paymentId+' | Payment '+money(x.value)+' | Credited '+money(x.credited)+' | Your pay '+money(x.pay)+' | '+x.campaign+' | '+x.method+' | '+x.reference+' | '+x.hebrew};
     db.payments.push(record);
    }else{
     if(db.payments.some(p=>String(p.storeId)===String(x.sid)&&normalize(p.invoice)===normalize(x.invoice)))continue;
@@ -950,7 +957,7 @@ function rfBulkImportAccounts(){
   if(!save()){db.payments=before;status.textContent='Save failed. No records committed.';return}
   bg.remove();render();alert(count+' records imported. DonorFuse external payments do not change invoice balances.');
  };
- panel.append(h,help,select,file,review,status,preview,commit,close);bg.append(panel);document.body.append(bg);
+ panel.append(h,help,select,report,file,review,status,preview,commit,close);bg.append(panel);document.body.append(bg);
 }
 function rfImportEmailInvoice(raw){
  if(window.rfReadOnly)return;
