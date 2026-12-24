@@ -1664,11 +1664,11 @@ function rfOfficePhone(id='',phone='',message='',sid=''){
 let rfInboxRunning=false;
 /* Flexible company routing: only exact normalized aliases, never guessed cross-store matches. */
 function rfCompanyEmailRoute(subject,body){
- const clean=v=>String(v||'').toLowerCase().normalize('NFKC').replace(/[^\\p{L}\\p{N}]+/gu,' ').trim().replace(/\\s+/g,' ');
+ const clean=v=>String(v||'').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
  const text=clean(String(subject||'')+' '+String(body||'').slice(0,1400));
  const hits=[];
  for(const st of db.stores){
-  const aliases=[st.name,...String(st.rfEmailRouting||'').split(/\\r?\\n|,/)].map(clean).filter(x=>x.length>=4);
+  const aliases=[st.name,...String(st.rfEmailRouting||'').split(/\r?\n|,/)].map(clean).filter(x=>x.length>=4);
   if(aliases.some(a=>(' '+text+' ').includes(' '+a+' ')))hits.push(st);
  }
  return hits.length===1?hits[0]:null;
@@ -1710,7 +1710,7 @@ async function rfInboxPoll(host){
  const company=rfCompanyEmailRoute(m.subject,mail.text||'');
  const candidates=company?matches.filter(g=>g[0].storeId===company.id):[];
  if(company&&candidates.length===1&&company.rfIntake?.sync){
-  if(rfRecordEvent(candidates[0][0],{id:m.id,date:m.date,type:'Incoming email',status:'Received',text:m.subject+'\\n'+(mail.text||'').slice(0,6000)}))note.textContent='Linked to '+company.name+' customer.';
+  if(rfRecordEvent(candidates[0][0],{id:m.id,date:m.date,type:'Incoming email',status:'Received',text:m.subject+'\n'+(mail.text||'').slice(0,6000)}))note.textContent='Linked to '+company.name+' customer.';
  }else note.textContent=company?'Company recognized: '+company.name+' · customer needs review.':'Unassigned · company and customer need review.';
  }else note.textContent='Unassigned · review sender and company.'
  }catch(e){note.textContent=e.message}
