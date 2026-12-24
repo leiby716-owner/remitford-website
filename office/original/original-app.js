@@ -648,7 +648,6 @@ window.rfOneClickUpdate=()=>{if(document.getElementById('rfDirectUpdate'))return
 
 (()=>{
 function voicePicker(number='',preferredStore=''){
- if(window.rfMailOwner)return rfOfficePhone('',number,'',preferredStore);
  const d=dialog(number?'Confirm call':'Open Google Voice');const mode=document.createElement('p');mode.textContent='Google Voice uses one dedicated side window. Keep Remitford open.';d.append(mode);const sel=control(d,'Company','select');
  sel.add(new Option('Select company',''));for(const st of db.stores)sel.add(new Option(st.name,st.id));
  const digits=number.replace(/\D/g,'');const norm=x=>String(x||'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
@@ -855,7 +854,7 @@ function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
  if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');const subjectLine=language.value==='yi'?'וועגן אייער קאנטע - '+company:subject;if(!window.rfMailOwner){note.textContent='Only the office owner can open email drafts.';return}
  return rfComposeCompany(p.storeId,recipient.value,subjectLine,area.value,id)}
  const voiceIndex=db.stores.find(st=>String(st.id)===String(p.storeId))?.rfVoice?.index??0;
- if(window.rfMailOwner)return rfOfficePhone(id,recipient.value,area.value,p.storeId);await rfCopyAndOpenVoice(area,recipient.value,voiceIndex,note,actions);
+ await rfCopyAndOpenVoice(area,recipient.value,voiceIndex,note,actions);
  };
  const call=document.createElement('button');call.className='light';call.textContent='Call';call.onclick=()=>{if(window.rfMailOwner)return rfOfficePhone(id,phoneNumber,'',p.storeId);const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add a customer phone number first.');if(typeof window.rfConfirmVoiceCall==='function')window.rfConfirmVoiceCall(number,p.storeId);else window.open('https://voice.google.com/u/0/calls?a=nc,'+encodeURIComponent(number),'remitfordGoogleVoice');note.textContent='Confirm the call in Google Voice.';};
  actions.append(close,copy,send,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
@@ -1505,6 +1504,9 @@ function rfRecordEvent(p,ev){
  if(!save()){p.rfEvents=old;return false}return true
 }
 function rfOfficePhone(id='',phone='',message='',sid=''){
+ if(window.rfReadOnly)return alert('Calling is not available in read-only mode.');
+ return window.rfConfirmVoiceCall(phone,sid);
+ /* Legacy Twilio panel retained below for possible future reactivation. */
  if(!window.rfMailOwner||window.rfReadOnly)return alert('Only the owner can use connected communications.');
  const groups=[...accountGroups(db.payments).values()];
  const d=document.createElement('dialog');d.className='rf-mail-dialog';d.style.cssText='width:min(920px,96vw);max-height:92vh;overflow:auto;padding:20px';
