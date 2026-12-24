@@ -270,7 +270,13 @@ function smartPlan(id){
 }
 
 function smartPlanDone(id,pid){smartChange(id,m=>{let p=m.plans.find(x=>x.id===pid);if(p)p.done=!p.done})}
-function smartTimeline(rr){let m=smartMeta(rr),w=rr.find(x=>x.workflow)?.workflow||{};return [...(m.notes||[]).map(x=>({...x,type:'Note'})),...(w.history||[]).map(x=>({...x,type:x.result})),...rr.filter(x=>num(x.paid)>0).map(x=>({date:x.date,type:'Payment '+x.status,note:money(x.paid)})),...rr.filter(x=>x.notes).map(x=>({date:x.date||x.invoiceDate,type:'Record note',note:x.notes}))].sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
+function rfCommunicationLog(id,type,phone,message,status){
+ if(!id||!accountRows(id).length)return false;
+ return smartChange(id,m=>{
+  (m.notes??=[]).push({date:new Date().toISOString(),type:type,note:(phone?'Number: '+phone+'. ':'')+(message?'Message: '+message+'\\n':'')+'Status: '+status,communication:true});
+ });
+}
+function smartTimeline(rr){let m=smartMeta(rr),w=rr.find(x=>x.workflow)?.workflow||{};return [...(m.notes||[]).map(x=>({...x,type:x.type||'Note'})),...(w.history||[]).map(x=>({...x,type:x.result})),...rr.filter(x=>num(x.paid)>0).map(x=>({date:x.date,type:'Payment '+x.status,note:money(x.paid)})),...rr.filter(x=>x.notes).map(x=>({date:x.date||x.invoiceDate,type:'Record note',note:x.notes}))].sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
 function smartPanel(id,rr){let m=smartMeta(rr),w=rr.find(x=>x.workflow)?.workflow||{},late=w.promise&&w.due<workDate(0)&&accountBalance(rr)>0;return `<div class="tools"><button class="light mini" onclick="smartNote('${esc(id)}')">+ Quick Note</button>${late?'<span class="pill bad">Promise overdue — verify payment</span>':''}</div><details class="card document-fold"><summary><b>Activity Timeline</b></summary><div class="document-fold-body">${smartTimeline(rr).map(x=>`<p><b>${esc(String(x.date||'').slice(0,10))} · ${esc(x.type)}</b><br>${esc(x.note)}</p>`).join('')||'No activity yet.'}</div></details><details class="card document-fold"><summary><b>Payment Arrangements</b></summary><div class="document-fold-body"><p>Account balance: ${money(accountBalance(rr))} · Scheduled unpaid: ${money((m.plans||[]).filter(x=>!x.done).reduce((a,x)=>a+num(x.amount),0))}</p><button class="light mini" onclick="smartPlan('${esc(id)}')">+ Add Payment Schedule</button>${(m.plans||[]).map(x=>`<p>${esc(x.due)} · ${money(x.amount)} · ${x.done?'Completed':x.due<workDate(0)?'Overdue':'Scheduled'} <button class="light mini" onclick="smartPlanDone('${esc(id)}','${esc(x.id)}')">${x.done?'Reopen':'Mark completed'}</button></p>`).join('')}<small>Payment schedules are reminders only. No card or bank charges run automatically. Marking an installment completed does not record a payment. Holidays are not automatically calculated.</small></div></details>`}
 function smartEmail(id){return rfDraftMessage(id,'email');}
 
@@ -655,7 +661,7 @@ function voicePicker(number='',preferredStore=''){
  if(preferredStore&&db.stores.some(st=>String(st.id)===String(preferredStore)))sel.value=String(preferredStore);else if(ids.length===1)sel.value=ids[0];else if(db.stores.length===1)sel.value=String(db.stores[0].id);
  const account=document.createElement('select');for(let i=0;i<10;i++)account.add(new Option('Google account '+(i+1),String(i)));
  if(sel.value){sel.parentElement.style.display='none'}const note=document.createElement('p');d.append(note);function load(){const cfg=db.stores.find(s=>String(s.id)===sel.value)?.rfVoice;account.value=String(cfg?.index??0);note.textContent=(number?'Call '+number+'. ':'')+(cfg?.number?'Expected outgoing number: '+cfg.number+'. ':'')+'Verify the outgoing account in Google Voice.'}sel.onchange=()=>{load()};load();
- button(d,number?'Yes, Call':'Open Google Voice',()=>{if(!sel.value)return alert('This phone number belongs to more than one company or has no matching customer. Select the company first.');const url='https://voice.google.com/u/'+account.value+'/calls'+(number?'?a=nc,'+encodeURIComponent('+'+digits):'');const w=window.rfVoiceWindow(url);if(w){w.focus();d.close()}else alert('Allow pop-ups for Remitford.')});button(d,'No / Close',()=>d.close());d.showModal();
+ button(d,number?'Yes, Call':'Open Google Voice',()=>{if(!sel.value)return alert('This phone number belongs to more than one company or has no matching customer. Select the company first.');const url='https://voice.google.com/u/'+account.value+'/calls'+(number?'?a=nc,'+encodeURIComponent('+'+digits):'');const w=window.rfVoiceWindow(url);if(w){w.focus();const matched=db.payments.find(p=>{const vals=[p.phone,p.phone2,p.owner1Phone,p.owner2Phone,p.owner1OtherPhone,p.owner2OtherPhone];return vals.some(v=>norm(v)===norm(digits))&&(String(p.storeId)===String(sel.value))});if(matched)rfCommunicationLog(matched.id,'Call',number,'','Google Voice opened; call completion NOT confirmed');d.close()}else alert('Allow pop-ups for Remitford.')});button(d,'No / Close',()=>d.close());d.showModal();
 }
 window.rfConfirmVoiceCall=voicePicker;
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://voice.google.com/"]');if(!a)return;e.preventDefault();e.stopImmediatePropagation();const n=new URL(a.href).searchParams.get('a')?.split(',')[1];voicePicker(n||'')},true);
@@ -780,7 +786,7 @@ async function rfCopyTextArea(area){
  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(area.value);return true}}catch(e){}
  area.focus();area.select();return false;
 }
-async function rfCopyAndOpenVoice(area,raw,index,note,container){
+async function rfCopyAndOpenVoice(area,raw,index,note,container,customerId){
  const number=rfVoiceRecipient(raw);
  if(!number){note.textContent='Enter a valid customer phone number.';return}
  const message=area.value;
@@ -796,6 +802,7 @@ async function rfCopyAndOpenVoice(area,raw,index,note,container){
  const voiceWindow=window.open('https://voice.google.com/u/'+(Number.isInteger(Number(index))&&Number(index)>=0&&Number(index)<=9?Number(index):0)+'/messages','RemitfordGoogleVoice');
  let copied=false;
  try{copied=!!(await copyPromise)}catch(e){}
+ if(customerId)rfCommunicationLog(customerId,'Text',number,message,copied?'Draft copied; sending NOT confirmed':'Draft prepared; copy NOT confirmed; sending NOT confirmed');
  const helper=document.createElement('div');helper.className='rf-voice-helper';helper.style.cssText='padding:12px;margin-top:10px;border:1px solid #c8d8e7;border-radius:8px;background:#f3f7fc';
  const instruction=document.createElement('p');instruction.textContent=(copied?'Message copied. ':'Clipboard blocked. Use Copy message below. ')+(voiceWindow?'Google Voice opened. ':'Allow pop-ups to open Google Voice. ')+'In Google Voice click Send a message, enter the number below, then paste the message and press Send.';
  const phone=document.createElement('input');phone.type='text';phone.readOnly=true;phone.value=number;phone.setAttribute('aria-label','Customer phone number');phone.style.cssText='width:100%;max-width:250px;margin:6px 0';
@@ -862,7 +869,7 @@ function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
  if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');const subjectLine=language.value==='yi'?'וועגן אייער קאנטע - '+company:subject;if(!window.rfMailOwner){note.textContent='Only the office owner can open email drafts.';return}
  return rfComposeCompany(p.storeId,recipient.value,subjectLine,area.value,id)}
  const voiceIndex=db.stores.find(st=>String(st.id)===String(p.storeId))?.rfVoice?.index??0;
- await rfCopyAndOpenVoice(area,recipient.value,voiceIndex,note,actions);
+ await rfCopyAndOpenVoice(area,recipient.value,voiceIndex,note,actions,id);
  };
  const call=document.createElement('button');call.className='light';call.textContent='Call';call.onclick=()=>{if(window.rfMailOwner)return rfOfficePhone(id,phoneNumber,'',p.storeId);const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add a customer phone number first.');if(typeof window.rfConfirmVoiceCall==='function')window.rfConfirmVoiceCall(number,p.storeId);else window.open('https://voice.google.com/u/0/calls?a=nc,'+encodeURIComponent(number),'remitfordGoogleVoice');note.textContent='Confirm the call in Google Voice.';};
  actions.append(close,copy,send,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
