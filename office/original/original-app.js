@@ -1662,6 +1662,17 @@ function rfOfficePhone(id='',phone='',message='',sid=''){
 }
 
 let rfInboxRunning=false;
+/* Flexible company routing: only exact normalized aliases, never guessed cross-store matches. */
+function rfCompanyEmailRoute(subject,body){
+ const clean=v=>String(v||'').toLowerCase().normalize('NFKC').replace(/[^\\p{L}\\p{N}]+/gu,' ').trim().replace(/\\s+/g,' ');
+ const text=clean(String(subject||'')+' '+String(body||'').slice(0,1400));
+ const hits=[];
+ for(const st of db.stores){
+  const aliases=[st.name,...String(st.rfEmailRouting||'').split(/\\r?\\n|,/)].map(clean).filter(x=>x.length>=4);
+  if(aliases.some(a=>(' '+text+' ').includes(' '+a+' ')))hits.push(st);
+ }
+ return hits.length===1?hits[0]:null;
+}
 async function rfInboxPoll(host){
  if(!window.rfMailOwner||window.rfReadOnly||rfInboxRunning)return;
  rfInboxRunning=true;
@@ -1694,6 +1705,13 @@ async function rfInboxPoll(host){
  rfAddInbound(st,data,m.id);note.textContent='Automatically imported.'
  }else if(!eligible.length&&matches.length===1&&store(matches[0][0].storeId)?.rfIntake?.sync){
  const mail=await read();if(rfRecordEvent(matches[0][0],{id:m.id,date:m.date,type:'Incoming email',status:'Received',text:m.subject+'\n'+mail.text.slice(0,6000)}))note.textContent='Linked to customer.'
+ }else if(!eligible.length){
+ const mail=await read();
+ const company=rfCompanyEmailRoute(m.subject,mail.text||'');
+ const candidates=company?matches.filter(g=>g[0].storeId===company.id):[];
+ if(company&&candidates.length===1&&company.rfIntake?.sync){
+  if(rfRecordEvent(candidates[0][0],{id:m.id,date:m.date,type:'Incoming email',status:'Received',text:m.subject+'\\n'+(mail.text||'').slice(0,6000)}))note.textContent='Linked to '+company.name+' customer.';
+ }else note.textContent=company?'Company recognized: '+company.name+' · customer needs review.':'Unassigned · company and customer need review.';
  }else note.textContent='Unassigned · review sender and company.'
  }catch(e){note.textContent=e.message}
  }
@@ -1708,7 +1726,7 @@ function rfAddInbound(st,bill,messageId){
 }
 function rfOfficeInbox(){
  if(!window.rfMailOwner||window.rfReadOnly)return;
- const d=document.createElement('dialog');d.className='rf-mail-dialog';d.innerHTML='<button class="light" style="float:right">Close</button><h2>Incoming email</h2><p>Receives the latest 50 emails via Resend. Enabled stores sync every two minutes while Office is open.</p><details><summary>Automatic intake by company</summary><select></select><label><input type="checkbox" style="width:auto"> Match email by unique customer address</label><label><input type="checkbox" style="width:auto"> Import structured bills automatically</label><label>Trusted client email<input type="email"></label><p></p><pre style="white-space:pre-wrap"></pre><button class="primary">Save settings</button></details><hr><div>Checking inbox…</div>';
+ const d=document.createElement('dialog');d.className='rf-mail-dialog';d.innerHTML='<button class="light" style="float:right">Close</button><h2>Incoming email</h2><p>This inbox currently uses Resend, NOT Gmail. Gmail automatic import requires a separate secure Google authorization. Company aliases can be set in Email Settings; ambiguous messages stay unassigned.</p><details><summary>Automatic intake by company</summary><select></select><label><input type="checkbox" style="width:auto"> Match email by unique customer address</label><label><input type="checkbox" style="width:auto"> Import structured bills automatically</label><label>Trusted client email<input type="email"></label><p></p><pre style="white-space:pre-wrap"></pre><button class="primary">Save settings</button></details><hr><div>Checking inbox…</div>';
  const [close,saveBtn]=d.querySelectorAll('button'),sel=d.querySelector('select'),[sync,auto,email]=d.querySelectorAll('input'),host=d.querySelector('div');
  for(const s of db.stores)sel.add(new Option(s.name,s.id));let code;
  sel.onchange=()=>{const s=store(sel.value);if(!s)return;const c=s.rfIntake||{};sync.checked=!!c.sync;auto.disabled=s.rfClientMode==='CONNECTED';auto.checked=!!c.auto&&!auto.disabled;email.value=c.sender||'';code=c.code||crypto.randomUUID();d.querySelector('pre').textContent='After saving, give this format only to the trusted sender.\nCustomer: Sample Company\nInvoice: 123\nAmount: 125.00\nDate: '+today()+'\nCode: '+code+'\nOptional lines — Due, Email, Description. Attachments require review.'};
