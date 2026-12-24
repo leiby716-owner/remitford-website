@@ -786,17 +786,18 @@ async function rfCopyAndOpenVoice(area,raw,index,note,container){
  if(!area.value.trim()){note.textContent='Enter a message first.';return}
  container.querySelector('.rf-voice-retry')?.remove();
  const url=rfVoiceTextUrl(number,index);
- const open=()=>window.open(url,'RemitfordGoogleVoice');
+ // Open synchronously during the click to avoid browsers blocking a window after clipboard awaits.
+ const voiceWindow=window.open(url,'RemitfordGoogleVoice');
  const copied=await rfCopyTextArea(area);
- if(!copied){
-  note.textContent='Clipboard access was blocked. The message is selected. Press Ctrl+C, then click Open conversation.';
+ if(copied){
+  note.textContent='Message copied and Google Voice opened for '+number+'. Paste (Ctrl+V), check the recipient, and press Send in Google Voice.';
  }else{
-  note.textContent='Message copied. Opening '+number+'. In Google Voice, verify the recipient, paste (Ctrl+V) and press Send. For a new recipient, choose Send a message and enter '+number+'.';
-  if(open())return;
-  note.textContent+=' Pop-up blocked; click Open conversation below.';
+  note.textContent='Google Voice opened for '+number+'. Clipboard permission was blocked; the message is selected. Press Ctrl+C, then paste into Google Voice and press Send.';
  }
- const retry=document.createElement('button');retry.type='button';retry.className='light rf-voice-retry';retry.textContent='Open conversation: '+number;
- retry.onclick=()=>{if(open()){note.textContent='Google Voice opened for '+number+'. Verify the recipient, paste the message and press Send.';retry.remove()}};
+ if(voiceWindow){try{voiceWindow.focus()}catch(e){}return}
+ note.textContent+=' Your browser blocked the Google Voice window.';
+ const retry=document.createElement('button');retry.type='button';retry.className='light rf-voice-retry';retry.textContent='Open Google Voice for '+number;
+ retry.onclick=()=>{const w=window.open(url,'RemitfordGoogleVoice');if(w){w.focus();retry.remove()}};
  container.append(retry);
 }
 
