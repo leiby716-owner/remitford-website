@@ -783,25 +783,39 @@ async function rfCopyTextArea(area){
 async function rfCopyAndOpenVoice(area,raw,index,note,container){
  const number=rfVoiceRecipient(raw);
  if(!number){note.textContent='Enter a valid customer phone number.';return}
- if(!area.value.trim()){note.textContent='Enter a message first.';return}
+ const message=area.value;
+ if(!message.trim()){note.textContent='Enter a message first.';return}
  container.querySelector('.rf-voice-retry')?.remove();
- // Copy while the Remitford tab still has focus and the click gesture is active.
- area.focus();area.select();
- let copied=false;
- try{copied=document.execCommand('copy')}catch(e){}
- // Open within the same user gesture, before awaiting clipboard permissions.
- const url=rfVoiceTextUrl(number,index);
- const w=window.open(url,'RemitfordGoogleVoice');
- if(!copied){
-  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(area.value);copied=true}}catch(e){}
+ // Start clipboard write directly from the user's click before opening another window.
+ let copyPromise=null;
+ if(navigator.clipboard?.writeText&&window.isSecureContext){
+  try{copyPromise=navigator.clipboard.writeText(message)}catch(e){}
  }
- note.textContent=(copied?'Message copied. ':'Message selected; press Ctrl+C to copy. ')+
-  'Google Voice '+(w?'opened':'was blocked')+' for '+number+
-  '. If the conversation did not open, select New message and enter the number. Paste (Ctrl+V) and press Send.';
- if(w)return;
- const retry=document.createElement('button');retry.type='button';retry.className='light rf-voice-retry';retry.textContent='Open Google Voice';
- retry.onclick=()=>{const next=window.open(url,'RemitfordGoogleVoice');if(next)retry.remove()};
- container.append(retry);
+ // Fallback for browsers without the async clipboard API.
+ let fallback=false;
+ if(!copyPromise){
+  area.focus();area.select();
+  try{fallback=!!document.execCommand('copy')}catch(e){}
+ }
+ // Launch the conversation within the same click; never wait before calling window.open.
+ const url=rfVoiceTextUrl(number,index);
+ const voiceWindow=window.open(url,'RemitfordGoogleVoice');
+ let copied=fallback;
+ if(copyPromise){
+  try{await copyPromise;copied=true}catch(e){
+   // Clipboard permission denied: keep the text selected for manual Ctrl+C.
+   area.focus();area.select();
+   try{copied=!!document.execCommand('copy')}catch(e){}
+  }
+ }
+ note.textContent=(copied?'Text copied to clipboard. ':'Automatic copying was blocked; press Ctrl+C in Remitford. ')+
+  (voiceWindow?'Google Voice opened. ':'Google Voice pop-up was blocked. ')+
+  'For '+number+', paste with Ctrl+V in the message box and press Send. Google Voice does not allow Remitford to insert or send text automatically.';
+ if(!voiceWindow){
+  const retry=document.createElement('button');retry.type='button';retry.className='light rf-voice-retry';retry.textContent='Open Google Voice';
+  retry.onclick=()=>{const w=window.open(url,'RemitfordGoogleVoice');if(w)retry.remove()};
+  container.append(retry);
+ }
 }
 
 function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
