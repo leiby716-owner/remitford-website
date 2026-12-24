@@ -91,7 +91,7 @@ function payCustomerBills(id,payerFilter){
  const update=()=>{let total=0,due=0,count=0;list.forEach((v,i)=>{let checked=document.getElementById('bulk_check_'+i).checked,amount=document.getElementById('bulk_amount_'+i);amount.disabled=!checked;if(checked){count++;due+=limit(v);total+=cents(amount.value);}});document.getElementById('bulk_total').textContent=money(total/100);document.getElementById('bulk_due').textContent=money(due/100);document.getElementById('bulk_count').textContent=count+' of '+list.length;document.getElementById('modalSave').textContent='Record Payment · '+money(total/100);};
  panel.addEventListener('input',update);panel.addEventListener('change',update);list.forEach((v,i)=>{document.getElementById('bulk_check_'+i).addEventListener('change',update);document.getElementById('bulk_amount_'+i).addEventListener('input',update);});for(const [key,val] of [['bulk_all',true],['bulk_none',false]])document.getElementById(key).onclick=()=>{list.forEach((v,i)=>document.getElementById('bulk_check_'+i).checked=val);update();};update();
 }
-function storeTableRows(rows){let groups=accountGroups(rows);let out='';for(let [key,rr] of groups){if(!rr.some(p=>[p.customer,p.account,p.phone,p.email,p.invoice,p.reference].some(x=>String(x||'').toLowerCase().includes(search.toLowerCase()))))continue;let p=rr.find(x=>x.account)||rr[0], count=new Set(rr.map(x=>x.invoice||x.id)).size;let opened=rr.some(x=>x.id===openAccount);out+=`<tr><td><b>${esc(p.customer)}</b><div class="small muted">Account ${esc([...new Set(rr.map(x=>x.account).filter(Boolean))].join(', ')||'—')}</div></td><td>${rfVoicePhone(p.phone)}<br>${esc(p.email)}</td><td>${count} invoice(s)</td><td class="r">${money(accountBalance(rr))}</td><td colspan="5"></td><td><button class="primary mini" onclick="openCustomer('${esc(opened?'':p.id)}')">${opened?'Close':'Open Account'}</button></td></tr>`;if(opened)out+=`<tr class="rf-account-popup-row"><td colspan="10" class="workspace-cell"><div class="rf-account-overlay"><div class="workspace rf-account-dialog" role="dialog" aria-modal="true" aria-label="Customer account"><div class="rf-account-top"><span>Customer account</span><button type="button" class="light" onclick="openCustomer('')">✕ Close Account</button></div><div class="workspace-heading"><div><div class="small muted">CUSTOMER ACCOUNT · ${esc(p.account||'—')}</div><h2>${esc(p.customer)}</h2></div><div class="workspace-balance"><span>Outstanding balance</span><strong>${money(accountBalance(rr))}</strong></div></div>${rfStatusHeader(p.id,rr)}${rfCustomerSummary(p.id,rr)}<div class="workspace-actions rf-main-actions"><button class="primary mini" onclick="workAction('${esc(p.id)}')">+ Log Action</button><button class="light mini" onclick="payCustomerBills('${esc(p.id)}')">Payments</button></div><details class="rf-account-more"><summary>More account tools</summary><div class="workspace-actions"><button class="light mini" onclick="editAccount('${esc(p.id)}')">Edit Account Information</button><button class="light mini" onclick="mergeAccounts('${esc(p.id)}')">Merge Accounts</button><button class="light mini" onclick="addAccountInvoice('${esc(p.id)}')">Add Bill</button><button class="light mini" onclick="rfSplitBills('${esc(p.id)}')">Split Bill</button><button class="light mini" onclick="createPrintInvoice('${esc(p.id)}')">Create &amp; Print Invoice</button><button class="light mini" onclick="createPrintStatement('${esc(p.id)}')">Create &amp; Print Statement</button><button class="light mini" onclick="rfSendStatement('${esc(p.id)}','email')">Email Statement</button><button class="light mini" onclick="rfSendStatement('${esc(p.id)}','text')">Text Statement</button></div></details><div class="workspace-basic"><h3>Business contact information</h3><div class="workspace-fields">${[['Phone',p.phone],['Other Phone',p.phone2],['Email',p.email],['WhatsApp',p.whatsapp],['Contact Person',p.contact],['Address',p.address]].map(([label,value])=>`<div><span>${label}</span><b>${['Phone','Other Phone'].includes(label)?rfVoicePhone(value||'—'):esc(value||'—')}</b></div>`).join('')}</div></div><details open class="card document-fold account-compact workspace-invoices"><summary><b>Bills & Payments (${count})</b></summary><div class="document-fold-body"><div class="tablewrap"><table><thead><tr><th>Bill #</th><th>Bill Date</th><th>Bill Amount</th><th>Paid</th><th>Balance Due</th><th>Status</th><th>Actions</th></tr></thead><tbody>${billRows(rr)}</tbody></table></div></div></details><section class="account-tab-area"><h3 class="workspace-section-title">Account tools</h3>${smartPanel(p.id,rr)}<div class="workspace-extras">${extraContacts(rr).length?`<details class="card document-fold account-compact"><summary><b>Additional Owners & Contacts</b></summary><div class="document-fold-body">${contactPanel(p.id,rr)}</div></details>`:''}<details class="card document-fold account-compact"><summary><b>Account Documents</b><span class="muted small"> — Open to upload, drag, paste, or view saved documents</span></summary><div class="document-fold-body"><button class="primary" onclick="uploadAccountDocs('${esc(p.id)}')">+ Upload Documents</button><div tabindex="0" role="region" aria-label="Paste or drop customer documents" style="border:2px dashed #8295aa;border-radius:8px;padding:18px;margin:12px 0;background:#fff" ondragover="event.preventDefault()" ondrop="dropAccountDocs(event,'${esc(p.id)}')" onpaste="pasteAccountDocs(event,'${esc(p.id)}')" onclick="this.focus()"><b>Drag customer documents here</b><p>Or click here and press Ctrl + V to paste a document or image.</p><button class="light" onclick="event.stopPropagation();readAccountClipboard('${esc(p.id)}')">Paste from Clipboard</button><div id="pasteDocStatus" role="status"></div></div><div id="accountFiles">Loading documents...</div></div></details><details class="card document-fold account-compact"><summary><b>Primary Owner 1</b><span class="muted small">${esc(p.owner1||'')}</span></summary><div class="document-fold-body"><b>Name:</b> ${esc(p.owner1||'—')}<br><b>Phone:</b> ${rfVoicePhone(rr.find(x=>x.owner1Phone)?.owner1Phone||'—')}<br><b>Other Phone:</b> ${rfVoicePhone(rr.find(x=>x.owner1OtherPhone)?.owner1OtherPhone||'—')}<br><b>Email:</b> ${esc(rr.find(x=>x.owner1Email)?.owner1Email||'—')}<br><b>WhatsApp:</b> ${esc(rr.find(x=>x.owner1WhatsApp)?.owner1WhatsApp||'—')}<br><b>Address:</b> ${esc(rr.find(x=>x.owner1Address)?.owner1Address||'—')}<br><button class="light mini" onclick="editAccount('${esc(p.id)}')">Edit Account Information</button></div></details><details class="card document-fold account-compact"><summary><b>Primary Owner 2</b><span class="muted small">${esc(p.owner2||'')}</span></summary><div class="document-fold-body"><b>Name:</b> ${esc(p.owner2||'—')}<br><b>Phone:</b> ${rfVoicePhone(rr.find(x=>x.owner2Phone)?.owner2Phone||'—')}<br><b>Other Phone:</b> ${rfVoicePhone(rr.find(x=>x.owner2OtherPhone)?.owner2OtherPhone||'—')}<br><b>Email:</b> ${esc(rr.find(x=>x.owner2Email)?.owner2Email||'—')}<br><b>WhatsApp:</b> ${esc(rr.find(x=>x.owner2WhatsApp)?.owner2WhatsApp||'—')}<br><b>Address:</b> ${esc(rr.find(x=>x.owner2Address)?.owner2Address||'—')}<br><button class="light mini" onclick="editAccount('${esc(p.id)}')">Edit Account Information</button></div></details><details class="card document-fold account-compact"><summary><b>Account Notes</b></summary><div class="document-fold-body"><p style="white-space:pre-wrap">${esc(p.accountNotes||'')}</p></div></details><details class="card document-fold account-compact"><summary><b>Possible Information (Unverified)</b></summary><div class="document-fold-body" style="white-space:pre-wrap">${esc(p.possibleInformation||'—')}</div></details></div></section></div></div></td></tr>`}return out||'<tr><td colspan="10" class="empty">No customers yet.</td></tr>'}
+function storeTableRows(rows){let groups=accountGroups(rows);let out='';for(let [key,rr] of groups){if(!rr.some(p=>[p.customer,p.account,p.phone,p.email,p.invoice,p.reference].some(x=>String(x||'').toLowerCase().includes(search.toLowerCase()))))continue;let p=rr.find(x=>x.account)||rr[0], count=new Set(rr.map(x=>x.invoice||x.id)).size;let opened=rr.some(x=>x.id===openAccount);out+=`<tr><td><b>${esc(p.customer)}</b><div class="small muted">Account ${esc([...new Set(rr.map(x=>x.account).filter(Boolean))].join(', ')||'—')}</div></td><td>${rfVoicePhone(p.phone)}<br>${esc(p.email)}</td><td>${count} invoice(s)</td><td class="r">${money(accountBalance(rr))}</td><td colspan="5"></td><td><button class="primary mini" onclick="openCustomer('${esc(opened?'':p.id)}')">${opened?'Close':'Open Account'}</button></td></tr>`;if(opened)out+=`<tr class="rf-account-popup-row"><td colspan="10" class="workspace-cell"><div class="rf-account-overlay"><div class="workspace rf-account-dialog" role="dialog" aria-modal="true" aria-label="Customer account"><div class="rf-account-top"><span>Customer account</span>${window.rfMailOwner?'<button class="light mini" data-rec="'+esc(p.id)+'" onclick="rfOfficePhone(this.dataset.rec)">Communications</button>':''}<button type="button" class="light" onclick="openCustomer('')">✕ Close Account</button></div><div class="workspace-heading"><div><div class="small muted">CUSTOMER ACCOUNT · ${esc(p.account||'—')}</div><h2>${esc(p.customer)}</h2></div><div class="workspace-balance"><span>Outstanding balance</span><strong>${money(accountBalance(rr))}</strong></div></div>${rfStatusHeader(p.id,rr)}${rfCustomerSummary(p.id,rr)}<div class="workspace-actions rf-main-actions"><button class="primary mini" onclick="workAction('${esc(p.id)}')">+ Log Action</button><button class="light mini" onclick="payCustomerBills('${esc(p.id)}')">Payments</button></div><details class="rf-account-more"><summary>More account tools</summary><div class="workspace-actions"><button class="light mini" onclick="editAccount('${esc(p.id)}')">Edit Account Information</button><button class="light mini" onclick="mergeAccounts('${esc(p.id)}')">Merge Accounts</button><button class="light mini" onclick="addAccountInvoice('${esc(p.id)}')">Add Bill</button><button class="light mini" onclick="rfSplitBills('${esc(p.id)}')">Split Bill</button><button class="light mini" onclick="createPrintInvoice('${esc(p.id)}')">Create &amp; Print Invoice</button><button class="light mini" onclick="createPrintStatement('${esc(p.id)}')">Create &amp; Print Statement</button><button class="light mini" onclick="rfSendStatement('${esc(p.id)}','email')">Email Statement</button><button class="light mini" onclick="rfSendStatement('${esc(p.id)}','invoice')">Email Invoice</button><button class="light mini" onclick="rfSendStatement('${esc(p.id)}','text')">Text Statement</button></div></details><div class="workspace-basic"><h3>Business contact information</h3><div class="workspace-fields">${[['Phone',p.phone],['Other Phone',p.phone2],['Email',p.email],['WhatsApp',p.whatsapp],['Contact Person',p.contact],['Address',p.address]].map(([label,value])=>`<div><span>${label}</span><b>${['Phone','Other Phone'].includes(label)?rfVoicePhone(value||'—'):esc(value||'—')}</b></div>`).join('')}</div></div><details open class="card document-fold account-compact workspace-invoices"><summary><b>Bills & Payments (${count})</b></summary><div class="document-fold-body"><div class="tablewrap"><table><thead><tr><th>Bill #</th><th>Bill Date</th><th>Bill Amount</th><th>Paid</th><th>Balance Due</th><th>Status</th><th>Actions</th></tr></thead><tbody>${billRows(rr)}</tbody></table></div></div></details><section class="account-tab-area"><h3 class="workspace-section-title">Account tools</h3>${smartPanel(p.id,rr)}<div class="workspace-extras">${extraContacts(rr).length?`<details class="card document-fold account-compact"><summary><b>Additional Owners & Contacts</b></summary><div class="document-fold-body">${contactPanel(p.id,rr)}</div></details>`:''}<details class="card document-fold account-compact"><summary><b>Account Documents</b><span class="muted small"> — Open to upload, drag, paste, or view saved documents</span></summary><div class="document-fold-body"><button class="primary" onclick="uploadAccountDocs('${esc(p.id)}')">+ Upload Documents</button><div tabindex="0" role="region" aria-label="Paste or drop customer documents" style="border:2px dashed #8295aa;border-radius:8px;padding:18px;margin:12px 0;background:#fff" ondragover="event.preventDefault()" ondrop="dropAccountDocs(event,'${esc(p.id)}')" onpaste="pasteAccountDocs(event,'${esc(p.id)}')" onclick="this.focus()"><b>Drag customer documents here</b><p>Or click here and press Ctrl + V to paste a document or image.</p><button class="light" onclick="event.stopPropagation();readAccountClipboard('${esc(p.id)}')">Paste from Clipboard</button><div id="pasteDocStatus" role="status"></div></div><div id="accountFiles">Loading documents...</div></div></details><details class="card document-fold account-compact"><summary><b>Primary Owner 1</b><span class="muted small">${esc(p.owner1||'')}</span></summary><div class="document-fold-body"><b>Name:</b> ${esc(p.owner1||'—')}<br><b>Phone:</b> ${rfVoicePhone(rr.find(x=>x.owner1Phone)?.owner1Phone||'—')}<br><b>Other Phone:</b> ${rfVoicePhone(rr.find(x=>x.owner1OtherPhone)?.owner1OtherPhone||'—')}<br><b>Email:</b> ${esc(rr.find(x=>x.owner1Email)?.owner1Email||'—')}<br><b>WhatsApp:</b> ${esc(rr.find(x=>x.owner1WhatsApp)?.owner1WhatsApp||'—')}<br><b>Address:</b> ${esc(rr.find(x=>x.owner1Address)?.owner1Address||'—')}<br><button class="light mini" onclick="editAccount('${esc(p.id)}')">Edit Account Information</button></div></details><details class="card document-fold account-compact"><summary><b>Primary Owner 2</b><span class="muted small">${esc(p.owner2||'')}</span></summary><div class="document-fold-body"><b>Name:</b> ${esc(p.owner2||'—')}<br><b>Phone:</b> ${rfVoicePhone(rr.find(x=>x.owner2Phone)?.owner2Phone||'—')}<br><b>Other Phone:</b> ${rfVoicePhone(rr.find(x=>x.owner2OtherPhone)?.owner2OtherPhone||'—')}<br><b>Email:</b> ${esc(rr.find(x=>x.owner2Email)?.owner2Email||'—')}<br><b>WhatsApp:</b> ${esc(rr.find(x=>x.owner2WhatsApp)?.owner2WhatsApp||'—')}<br><b>Address:</b> ${esc(rr.find(x=>x.owner2Address)?.owner2Address||'—')}<br><button class="light mini" onclick="editAccount('${esc(p.id)}')">Edit Account Information</button></div></details><details class="card document-fold account-compact"><summary><b>Account Notes</b></summary><div class="document-fold-body"><p style="white-space:pre-wrap">${esc(p.accountNotes||'')}</p></div></details><details class="card document-fold account-compact"><summary><b>Possible Information (Unverified)</b></summary><div class="document-fold-body" style="white-space:pre-wrap">${esc(p.possibleInformation||'—')}</div></details></div></section></div></div></td></tr>`}return out||'<tr><td colspan="10" class="empty">No customers yet.</td></tr>'}
 function renderStoreRows(){document.getElementById('storeRows').innerHTML=storeTableRows(db.payments.filter(p=>p.storeId===activeStore));if(openAccount)showAccountDocs(openAccount);if(activeStore&&document.getElementById('storeFiles'))showStoreDocs(activeStore)}
 function viewPayments(){setHeader('Payments','All customer payments, with methods and transaction references.',`<button class="gold" onclick="editPayment()">+ Record Payment</button>`);let rows=db.payments.filter(p=>[p.customer,p.invoice,p.reference,stName(p.storeId)].some(x=>String(x||'').toLowerCase().includes(search.toLowerCase())));return `<div class="card"><div class="tools"><input placeholder="Search customer, invoice, reference..." value="${esc(search)}" oninput="search=this.value;refreshPayments()" id="paymentSearch"><span class="muted small">${db.payments.filter(p=>num(p.paid)!==0).length} payment entries</span></div><div class="tablewrap"><table><thead><tr><th>Store</th><th>Customer</th><th>Invoice</th><th>Paid Date</th><th class="r">Paid</th><th>Method</th><th>Reference</th><th>Status</th><th></th></tr></thead><tbody id="paymentRows">${paymentRows(rows)}</tbody></table></div></div>`}
 function paymentRows(rows){return rows.filter(p=>num(p.paid)!==0).map(p=>`<tr><td>${esc(stName(p.storeId))}</td><td><b>${esc(p.customer)}</b></td><td>${esc(p.invoice)}</td><td>${esc(p.date)}</td><td class="r">${money(p.paid)}</td><td>${esc(p.method)}</td><td>${esc(p.reference)}</td><td>${statusPill(p.status)}</td><td><div class="rowbuttons"><button class="light mini" onclick="editPayment('${esc(p.id)}')">Edit</button><button class="light mini" onclick="printReceipt('${esc(p.id)}')">Receipt</button><button class="red mini" onclick="deletePayment('${esc(p.id)}')">Delete</button></div></td></tr>`).join('')||'<tr><td colspan="9" class="empty">No payments yet.</td></tr>'}
@@ -615,6 +615,7 @@ window.rfOneClickUpdate=()=>{if(document.getElementById('rfDirectUpdate'))return
 
 (()=>{
 function voicePicker(number='',preferredStore=''){
+ if(window.rfMailOwner)return rfOfficePhone('',number,'',preferredStore);
  const d=dialog(number?'Confirm call':'Open Google Voice');const mode=document.createElement('p');mode.textContent='Google Voice uses one dedicated side window. Keep Remitford open.';d.append(mode);const sel=control(d,'Company','select');
  sel.add(new Option('Select company',''));for(const st of db.stores)sel.add(new Option(st.name,st.id));
  const digits=number.replace(/\D/g,'');const norm=x=>String(x||'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
@@ -714,7 +715,7 @@ function rfSendStatement(id,channel){
  const inv=accountInvoices(rr),company=stName(p.storeId)||'Company';
  const detail=inv.map(x=>'Invoice '+x.invoice+(x.invoiceDate?' ('+x.invoiceDate+')':'')+': original '+money(x.original)+', paid '+money(x.paid)+', balance '+money(x.balance)).join('\\n');
  const body='Hello '+(p.customer||'')+',\\n\\nHere is your account statement from '+company+'.\\n\\n'+detail+'\\n\\nTotal paid: '+money(inv.reduce((a,x)=>a+x.paid,0))+'\\nRemaining balance: '+money(accountBalance(rr))+'\\n\\nPlease let us know if you have any questions.\\n\\nThank you,\\n'+company;
- if(channel==='email'){return rfDraftMessage(id,'email');const to=accountContactEmail(rr);if(!to)return alert('Add the customer email address first.');window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Account statement - '+company)+'&body='+encodeURIComponent(body)}
+ if(channel==='invoice'||channel==='email'){return rfComposeCompany(p.storeId,accountContactEmail(rr),'','',id,channel==='invoice'?'invoice':'statement');const to=accountContactEmail(rr);if(!to)return alert('Add the customer email address first.');window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Account statement - '+company)+'&body='+encodeURIComponent(body)}
  else {return rfDraftMessage(id,'text');const phone=String(rr.find(x=>x.phone)?.phone||p.phone||'').replace(/[^0-9+]/g,'');if(!phone)return alert('Add the customer phone number first.');window.location.href='sms:'+phone+'?body='+encodeURIComponent(body)}
 }
 function rfEmailForAddress(address,storeId){
@@ -816,15 +817,15 @@ function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
  const actions=document.createElement('div');actions.className='modalactions';
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>modal.remove();
  const copy=document.createElement('button');copy.className='light';copy.textContent='Copy';copy.onclick=async()=>{if(await rfCopyTextArea(area))copy.textContent='Copied';else note.textContent='Message selected. Press Ctrl+C to copy.'};
- const send=document.createElement('button');send.className='primary';send.textContent=preferredType==='text'?'Copy & open Google Voice':'Open in '+rfDraftTarget(store(p.storeId));
+ const send=document.createElement('button');send.className='primary';send.textContent=preferredType==='text'?(window.rfMailOwner?'Review text':'Copy & open Google Voice'):'Review email & PDF';
  send.onclick=async()=>{if(blocked){alert('This account is on hold or disputed. Review before contacting the customer.');return}
  if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');const subjectLine=language.value==='yi'?'וועגן אייער קאנטע - '+company:subject;if(!window.rfMailOwner){note.textContent='Only the office owner can open email drafts.';return}
- const st=store(p.storeId);rfLaunchDraft(rfDraftTarget(st),st,recipient.value,subjectLine,area.value,note);return}
+ return rfComposeCompany(p.storeId,recipient.value,subjectLine,area.value,id)}
  const voiceIndex=db.stores.find(st=>String(st.id)===String(p.storeId))?.rfVoice?.index??0;
- await rfCopyAndOpenVoice(area,recipient.value,voiceIndex,note,actions);
+ if(window.rfMailOwner)return rfOfficePhone(id,recipient.value,area.value,p.storeId);await rfCopyAndOpenVoice(area,recipient.value,voiceIndex,note,actions);
  };
- const call=document.createElement('button');call.className='light';call.textContent='Call';call.onclick=()=>{const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add a customer phone number first.');if(typeof window.rfConfirmVoiceCall==='function')window.rfConfirmVoiceCall(number,p.storeId);else window.open('https://voice.google.com/u/0/calls?a=nc,'+encodeURIComponent(number),'remitfordGoogleVoice');note.textContent='Confirm the call in Google Voice.';};
- if(preferredType==='email'&&window.rfMailOwner){const more=document.createElement('button');more.className='light';more.textContent='More email options';more.onclick=()=>{if(blocked)return alert('This account is on hold or disputed.');rfComposeCompany(p.storeId,recipient.value,language.value==='yi'?'וועגן אייער קאנטע - '+company:subject,area.value)};actions.append(more)} actions.append(close,copy,send,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
+ const call=document.createElement('button');call.className='light';call.textContent='Call';call.onclick=()=>{if(window.rfMailOwner)return rfOfficePhone(id,phoneNumber,'',p.storeId);const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add a customer phone number first.');if(typeof window.rfConfirmVoiceCall==='function')window.rfConfirmVoiceCall(number,p.storeId);else window.open('https://voice.google.com/u/0/calls?a=nc,'+encodeURIComponent(number),'remitfordGoogleVoice');note.textContent='Confirm the call in Google Voice.';};
+ actions.append(close,copy,send,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
 }
 
 function rfQuickSearch(){
@@ -1230,8 +1231,8 @@ function rfEmailCenter(){
  if(window.rfReadOnly)return;
  setHeader('Email','Send business emails and open your inbox.','<button class="primary" onclick="rfComposeCompany()">+ New email</button>');
  const app=document.getElementById('app');
- app.innerHTML='<section class="card rf-email-center"><h2>Business email</h2><p class="muted">Open a draft in your mailbox, check the sender and click Send. No API key needed.</p><div id="rfMailboxes" class="rf-mailboxes"></div></section><section class="card"><h2>Email a customer</h2><input id="rfQuickSearch" placeholder="Search for a customer, invoice or phone number" aria-label="Search customers" style="width:100%;max-width:650px;padding:12px"><div id="rfEmailResults"></div></section>';
- const host=document.getElementById('rfMailboxes');for(const st of db.stores){
+ app.innerHTML='<section class="card rf-email-center"><h2>Business email</h2><p class="muted">Search below for statements and invoices. Use New email to turn automatic billing on or off.</p><div id="rfMailboxes" class="rf-mailboxes"></div></section><section class="card"><h2>Email a customer</h2><input id="rfQuickSearch" placeholder="Search for a customer, invoice or phone number" aria-label="Search customers" style="width:100%;max-width:650px;padding:12px"><div id="rfEmailResults"></div></section>';
+ const host=document.getElementById('rfMailboxes');if(window.rfMailOwner){const btn=document.createElement('button');btn.className='light';btn.textContent='Incoming email & invoice import';btn.onclick=rfOfficeInbox;host.before(btn)}for(const st of db.stores){
   const box=rfMailbox(st),card=document.createElement('div');card.className='rf-mailbox-card';
   const title=document.createElement('h3');title.textContent=st.name;
   const info=document.createElement('p');info.className='muted rf-mail-mark';info.textContent=box.email||'Email address not set';
@@ -1249,47 +1250,371 @@ function rfEmailCenter(){
   for(const rr of [...accountGroups(db.payments).values()].filter(rows=>rows.some(p=>[p.customer,p.account,p.invoice,p.phone,p.email,stName(p.storeId)].some(v=>String(v||'').toLowerCase().includes(q)))).slice(0,30)){
    const p=rr[0],row=document.createElement('div');row.className='rf-email-result';
    const label=document.createElement('span');label.textContent=(p.customer||'Account')+' · '+stName(p.storeId);
-   const b=document.createElement('button');b.className='primary mini';b.textContent='Email';b.onclick=()=>rfDraftMessage(p.id,'email');row.append(label,b);out.append(row);
+   const b=document.createElement('button');b.className='primary mini';b.textContent='Email';b.onclick=()=>rfDraftMessage(p.id,'email');row.append(label,b);for(const mode of ['statement','invoice']){const btn=document.createElement('button');btn.className='light mini';btn.textContent=mode==='statement'?'Statement':'Invoice';btn.onclick=()=>rfComposeCompany(p.storeId,accountContactEmail(rr),'','',p.id,mode);row.append(btn)}out.append(row);
   }
   if(!out.children.length)out.textContent='No matching customer.';
  };
 }
-window.rfComposeCompany=function(sid,to='',subject='',body=''){
- if(window.rfReadOnly)return;
- if(!window.rfMailOwner)return alert('Direct sending is currently enabled for the office owner only.');
- const st=store(sid);
- const bg=document.createElement('div');bg.className='modalbg show';const panel=document.createElement('div');panel.className='modal';
- const title=document.createElement('h2');title.textContent='New email'+(st?' · '+st.name:'');
- const note=document.createElement('p');note.className='muted small';note.setAttribute('role','status');note.textContent='Loading verified sender addresses…';
- const fromLabel=document.createElement('label');fromLabel.style.display='block';fromLabel.textContent='From';const from=document.createElement('select');from.style.width='100%';from.disabled=true;from.add(new Option('Loading…',''));fromLabel.append(from);
- panel.append(title,note,fromLabel);
- const fields=[['To','input',to],['Subject','input',subject],['Message','textarea',body]].map(([label,tag,val])=>{const l=document.createElement('label');l.style.display='block';l.textContent=label;const e=document.createElement(tag);e.value=val;e.style.width='100%';if(tag==='textarea')e.rows=9;l.append(e);panel.append(l);return e});
- fields[0].type='email';
- const actions=document.createElement('div');actions.className='modalactions';
- const cancel=document.createElement('button');cancel.className='light';cancel.textContent='Close';cancel.onclick=()=>bg.remove();
- const send=document.createElement('button');send.type='button';send.className='primary';send.textContent='Send email';send.disabled=true;
- const target=document.createElement('select');target.setAttribute('aria-label','Open draft in');
- for(const label of ['Mail app','Gmail','Microsoft 365','Outlook'])target.add(new Option(label,label));
- target.value=rfDraftTarget(st);
- const draft=document.createElement('button');draft.type='button';draft.className='primary';draft.textContent='Open draft';
- const copy=document.createElement('button');copy.type='button';copy.className='light';copy.textContent='Copy message';
- copy.onclick=async()=>{if(await rfCopyTextArea(fields[2]))copy.textContent='Copied';else note.textContent='Select the message and press Ctrl+C.'};
- draft.onclick=()=>rfLaunchDraft(target.value,st,fields[0].value,fields[1].value,fields[2].value,note);
- note.textContent='Review the From address'+(rfMailbox(st).email?' ('+rfMailbox(st).email+')':'')+' and click Send in your mailbox.';
- fromLabel.style.display='none';send.style.display='none';
-  send.onclick=async()=>{const ok=await rfSendDirect(from.value,fields[0].value,fields[1].value,fields[2].value,send,note);if(ok){draft.disabled=true;from.disabled=true;for(const f of fields)f.readOnly=true}};
- actions.append(cancel,copy,target,draft,send);panel.append(actions);bg.append(panel);document.body.append(bg);
- rfMailRequest({action:'status'}).then(x=>{
-  from.replaceChildren();from.add(new Option('Choose verified sender',''));
-  for(const item of x.senders||[])from.add(new Option((item.name?item.name+' — ':'')+item.email,item.email));
-  if(!x.connected||!x.senders?.length)return;
-  fromLabel.style.display='block';send.style.display='';send.textContent='Send directly';
-  from.disabled=false;send.disabled=false;
-  const preferred=rfMailbox(st).email;
-  const exact=x.senders.find(item=>item.email.toLowerCase()===preferred.toLowerCase());
-  if(exact)from.value=exact.email;else if(!preferred&&x.senders.length===1)from.value=x.senders[0].email;
-  }).catch(()=>{});
+function rfMailPlan(st,name,to,amount,number,desc,due,id){
+ if(!window.rfMailOwner||window.rfReadOnly||!st||st.rfClientMode==='CONNECTED')throw Error('Only manual stores can create bills here.');
+ name=name.trim();number=number.trim();to=to.trim();
+ if(!nameNorm(name)||!number||number.length>80||name.length>160)throw Error('Enter a customer and an invoice number.');
+ if(!/^\$?(?:\d{1,9}|\d{1,3}(?:,\d{3}){1,2})(?:\.\d{1,2})?$/.test(amount.trim()))throw Error('Enter one positive amount with up to two decimal places.');
+ const owed=Number(amount.replace(/[$,]/g,''));if(!(owed>0))throw Error('Enter an amount above zero.');
+ const rows=db.payments.filter(r=>String(r.storeId)===String(st.id));
+ if(rows.some(r=>r.id===id||String(r.invoice||'').trim().toLowerCase()===number.toLowerCase()))throw Error('Invoice already exists. Choose the existing invoice to send it again.');
+ const groups=[...accountGroups(rows).values()];
+ const byName=groups.filter(g=>g.some(r=>nameNorm(r.customer)===nameNorm(name)));
+ const emails=g=>g.flatMap(r=>[r.email,r.owner1Email,r.owner2Email]).filter(Boolean).map(x=>x.trim().toLowerCase());
+ const byEmail=to?groups.filter(g=>emails(g).includes(to.toLowerCase())):[];
+ if(byName.length>1||byEmail.some(g=>g!==byName[0])||(byName.length&&to&&emails(byName[0]).length&&!byEmail.length))throw Error('Name and email do not uniquely match. Check the account first.');
+ const rr=byName[0]||[],p=rr[0],profile={};
+ if(p){rfCheckMailRows(rr);for(const k of 'customer account contact owner1 owner2 owner1Phone owner1OtherPhone owner1Email owner1WhatsApp owner1Address owner2Phone owner2OtherPhone owner2Email owner2WhatsApp owner2Address phone phone2 whatsapp email address mergeKey'.split(' '))profile[k]=p[k]||''}
+ else Object.assign(profile,{customer:name,email:to,account:''});
+ return {existing:p?.id,row:{...profile,id,storeId:st.id,invoice:number,invoiceDate:today(),dueDate:due,owed,paid:0,status:'Bill',transactionType:'INVOICE',notes:'Created from outgoing email',lineItems:[{description:desc.trim()||'Invoice amount',quantity:1,unitPrice:owed,total:owed}]}};
+}
+function rfCheckMailRows(rr){
+ if(rr.some(x=>x.workflow?.hold||['Disputed','Do Not Contact'].includes(x.smart?.flag))||smartTimeline(rr).slice(0,5).some(x=>/disput|wrong amount|incorrect|not mine|טעות|נישט ריכטיג/i.test(x.note||'')))throw Error('Account on hold or possible dispute. Review before contacting.');
+}
+function rfBookMail(plan){
+ const st=store(plan.row.storeId),r=plan.row;
+ if(db.payments.some(x=>x.id===r.id&&x.storeId===r.storeId))return;
+ if(!st?.rfAutoEmailBills)throw Error('Automatic invoices are off. No bill saved.');
+ const check=rfMailPlan(st,r.customer,plan.to,String(r.owed),r.invoice,r.lineItems[0].description,r.dueDate,r.id);
+ if(plan.existing!==check.existing)throw Error('Account changed. Check the ledger before adding the invoice.');
+ db.payments.push(r);if(!save()){db.payments=db.payments.filter(x=>x!==r);throw Error('Bill not saved. Check the ledger before retrying.')}
+}
+function rfPdfPack(pages){
+ let data='%PDF-1.4\n',offsets=[0];function obj(x){offsets.push(data.length);data+=offsets.length-1+' 0 obj\n'+x+'\nendobj\n'}
+ obj('<< /Type /Catalog /Pages 2 0 R >>');
+ obj('<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(i*3+3)+' 0 R').join(' ')+'] >>');
+ pages.forEach((jpg,i)=>{
+ const n=3*i+3,cmd='q 612 0 0 792 0 0 cm /Sheet Do Q\n';
+ obj('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Sheet '+(n+1)+' 0 R >> >> /Contents '+(n+2)+' 0 R >>');
+ obj('<< /Type /XObject /Subtype /Image /Width 1275 /Height 1650 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n'+jpg+'\nendstream');
+ obj('<< /Length '+cmd.length+' >>\nstream\n'+cmd+'endstream');
+ });
+ const start=data.length;data+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF';
+ return btoa(data);
+}
+async function rfLetter(st,rr,statement){
+ const items=accountInvoices(rr),p=rr[0],first=items[0],total=statement?accountBalance(rr):first.balance;
+ const c=document.createElement('canvas');c.width=1275;c.height=1650;
+ const g=c.getContext('2d'),pages=[],blue='#14365b',aqua='#036a75',gray='#465e75',white='#ffffff';
+ let logo=null,y;
+ if(/^data:image\/(png|jpe?g|webp);base64,|^https:\/\//i.test(st.logo||'')){
+ try{const im=new Image();im.crossOrigin='anonymous';im.referrerPolicy='no-referrer';im.src=st.logo;await Promise.race([im.decode(),new Promise((_,reject)=>setTimeout(reject,3500))]);if(im.naturalWidth)logo=im}catch{}}
+ function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}
+ function txt(v,x,y,w,size=24,color=blue,bold=false,right=false){g.fillStyle=color;g.font=(bold?'bold ':'')+size+'px Arial';g.textAlign=right?'right':'left';g.fillText(String(v||''),x,y,w)}
+ const title=statement?'Statement':'Invoice';
+ const headers=statement?['Invoice','Date','Due','Billed','Paid','Adjusted','Balance']:['Description','Qty','Unit price','Amount'];
+ const xs=statement?[84,302,482,778,911,1048,1187]:[84,792,975,1187];
+ const widths=statement?[204,165,162,118,125,125,130]:[598,100,170,198];
+ function line(vals,head=false){vals.forEach((v,i)=>txt(v,xs[i],y,widths[i],head?21:23,head?white:blue,head,i>=(statement?3:1)))}
+ function begin(){
+ rect(0,0,1275,1650,white);rect(0,0,1275,18,aqua);
+ if(logo){let z=Math.min(210/logo.width,104/logo.height);g.drawImage(logo,76,53,logo.width*z,logo.height*z)}
+ txt(st.name,logo?306:76,106,logo?460:695,38,blue,true);txt([st.phone,rfMailbox(st).email].filter(Boolean).join('   /   '),logo?306:76,148,logo?460:670,21,gray);
+ txt(title,1197,109,409,58,blue,true,true);txt(statement?'As of '+today():'#'+first.invoice,1197,158,410,26,aqua,true,true);
+ rect(76,199,1121,2,'#bed0df');txt('BILL TO',76,263,300,20,aqua,true);txt(p.customer,76,312,675,35,blue,true);txt(p.address,76,351,680,22,gray);txt(p.account?'Account '+p.account:'',76,390,655,22,gray);
+ rect(783,235,414,153,'#eaf5f6');txt('BALANCE DUE',1157,282,353,20,aqua,true,true);txt(money(total),1157,349,353,48,blue,true,true);
+ txt(statement?'Account activity':'Issued '+(first.invoiceDate||'—')+'      Due '+(first.dueDate||'—'),76,462,1100,28,blue,true);
+ rect(76,493,1121,61,blue);y=533;line(headers,true);y=596;
+ }
+ function finish(){rect(76,1500,1121,2,'#bed0df');txt('Please contact us with any questions about this '+title.toLowerCase()+'.',76,1557,924,22,gray);txt('Page '+(pages.length+1),1197,1557,170,22,gray,false,true);pages.push(atob(c.toDataURL('image/jpeg',.92).split(',')[1]))}
+ function row(vals){if(y>1410){finish();begin()}line(vals);rect(76,y+19,1121,1,'#dce5ec');y+=58}
+ begin();
+ if(statement)for(const i of items)row([i.invoice,i.invoiceDate||'—',i.dueDate||'—',money(i.original),money(i.paid),money(i.settlementReduction),money(i.original<0?i.original:i.balance)]);
+ else {
+ const lines=rr.find(x=>x.lineItems?.length)?.lineItems||[];
+ if(!lines.length)row(['Invoice '+first.invoice,'1',money(first.original),money(first.original)]);
+ for(const x of lines){let d=String(x.description||'Item').match(/.{1,48}(?:\s|$)|.{1,48}/gu)||['Item'];row([d.shift(),String(x.quantity),money(x.unitPrice),money(x.total)]);for(const v of d)row([v])}
+ }
+ if(y>1220){finish();begin()}
+ y+=24;
+ for(const [label,key] of [['Billed including credits','original'],['Payments','paid'],['Adjustments','settlementReduction']]){
+ const v=items.reduce((sum,x)=>sum+Math.round(num(x[key])*100),0)/100;if(v||key==='original'){txt(label,720,y,284,22,gray);txt(money(v),1187,y,182,24,blue,true,true);y+=43}}
+ rect(700,y-25,497,75,'#eaf5f6');txt('Balance due',720,y+23,234,27,aqua,true);txt(money(total),1187,y+23,240,30,aqua,true,true);
+ finish();return {name:title+'-'+(statement?today():String(first.invoice).replace(/[^a-z0-9_-]/gi,'_').slice(0,50))+'.pdf',content:rfPdfPack(pages)}
+}
+
+window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind='none'){
+ if(window.rfReadOnly||!window.rfMailOwner)return alert('Email is available to the office owner only.');
+ const d=document.createElement('dialog');d.className='rf-billing-mail';
+ d.innerHTML='<style>.rf-billing-mail{box-sizing:border-box;width:min(680px,96vw);max-height:92vh;overflow:auto;padding:22px;border:0;border-radius:16px;color:#153756;background:white;box-shadow:0 15px 70px #1235}.rf-billing-mail::backdrop{background:#08254588}.rf-billing-mail label{display:block;font-size:13px;font-weight:600;margin:9px 0}.rf-billing-mail :is(input:not([type=checkbox]),textarea,select){width:100%;box-sizing:border-box;padding:9px;border:1px solid #bdcfde;border-radius:7px;font:15px Arial;color:#173955;background:#fff}.rf-billing-mail [hidden]{display:none!important}.rf-billing-mail .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}.rf-billing-mail button{margin:4px 5px 4px 0;padding:10px;border-radius:8px;cursor:pointer}.rf-billing-mail .hint{background:#edf6fc;padding:12px;font-size:14px;line-height:1.5;border-radius:8px}.rf-billing-mail h2{margin:0}.rf-billing-mail input[type=checkbox]{width:18px;height:18px;vertical-align:middle}</style>'+
+ '<button id="exit" style="float:right">Close</button><h2>Email</h2><div class="duo"><label>Company<select id="company"></select></label><label>Document<select id="kind"><option value="none">Email only</option><option value="statement">Statement PDF</option><option value="invoice">Existing invoice PDF</option><option value="new">New invoice PDF</option></select></label></div>'+
+ '<label class="hint"><input id="auto" type="checkbox"> Auto-create invoices for this company <span id="state"></span></label>'+
+ '<label id="pick">Customer<select id="customer"></select></label><label id="invs">Invoice<select id="inv"></select></label>'+
+ '<div id="newdata"><div class="duo"><label>Customer name<input id="name" maxlength="160" dir="auto"></label><label>New charge ($)<input id="amount" inputmode="decimal"></label></div><div class="duo"><label>Invoice number<input id="number" maxlength="80"></label><label>Due date (optional)<input type="date" id="due"></label></div><label>Description<input id="desc" maxlength="300"></label></div>'+
+ '<label>To<input type="email" id="to"></label><label>Subject<input id="subject" dir="auto"></label><label>Message<textarea rows="5" id="body" dir="auto"></textarea></label>'+
+ '<div class="hint" id="summary"></div><div id="docs"><button id="pdf">View / print PDF</button><button id="download">Download PDF</button><button id="share" hidden>Share with PDF</button></div>'+
+ '<div class="duo"><label>Optional webmail draft<select id="target"></select></label><label id="directBox" hidden>Verified sender<select id="direct"></select></label></div>'+
+ '<button class="primary" id="draft" style="background:white;color:#173955">Open draft</button><button id="copy">Copy message</button><button class="primary" id="send" hidden>Send directly</button><p id="note" role="status"></p><button id="confirmSent" class="primary" hidden>I sent it — save invoice</button><button id="cancelSent" hidden>Cancel pending invoice</button>';
+ const $=id=>d.querySelector('#'+id),val=id=>$(id).value,show=(id,on)=>$(id).hidden=!on,note=t=>$('note').textContent=t;
+ const company=$('company'),type=$('kind'),auto=$('auto'),customer=$('customer'),inv=$('inv');
+ let current=()=>store(company.value),group=()=>accountRows(customer.value),id=uid(),pending=null,busy=false,accepted=false,senders=[];
+ for(const st of db.stores)company.add(new Option(st.name,st.id));
+ if(!company.options.length)return alert('Add a company first.');
+ if(sid)company.value=sid;else if(db.stores.length>1)company.add(new Option('Choose company','',true,true),0);
+ for(const t of ['Mail app','Gmail','Microsoft 365','Outlook'])$('target').add(new Option(t,t));
+ $('number').value='INV-'+id.toUpperCase();$('to').value=to;$('subject').value=subject;$('body').value=body;type.value=kind;
+ function configure(){
+ const st=current();auto.checked=!!st?.rfAutoEmailBills&&st.rfClientMode!=='CONNECTED';auto.disabled=!st||st.rfClientMode==='CONNECTED';
+ $('state').textContent=auto.disabled?(st?'· Connected store, read only':'· Choose a company'):auto.checked?'· ON':'· OFF';
+ $('target').value=rfDraftTarget(st);customer.replaceChildren(new Option('Choose customer',''));
+ for(const g of accountGroups(db.payments.filter(x=>x.storeId===company.value)).values())customer.add(new Option(g[0].customer+' · '+(g[0].account||accountContactEmail(g)||''),g[0].id));
+ if(customerId){const r=accountRows(customerId);if(r[0]?.storeId===company.value)customer.value=r[0].id}
+ const box=rfMailbox(st);$('direct').value=senders.find(x=>x.email.toLowerCase()===box.email.toLowerCase())?.email||'';
+ loadBills();display();
+ }
+ function loadBills(){inv.replaceChildren();const rr=group();if(!rr.length)return;
+ if(!val('to'))$('to').value=accountContactEmail(rr)||'';
+ if(!val('name'))$('name').value=rr[0].customer;
+ for(const i of accountInvoices(rr))if(i.original>=0)inv.add(new Option('#'+i.invoice+' · '+money(i.balance)+' due',i.rows[0].id));
+ }
+ function plan(){
+ const st=current();if(!st)throw Error('Choose a company.');
+ if(auto.checked&&['none','new'].includes(type.value)&&(val('amount').trim()||type.value==='new')){
+ const p=rfMailPlan(st,val('name'),val('to'),val('amount'),val('number'),val('desc'),val('due'),id);p.to=val('to').trim();return p}
+ if(type.value==='new'&&!auto.checked)rfMailPlan(st,val('name'),val('to'),val('amount'),val('number'),val('desc'),val('due'),id);
+ return null
+ }
+ function source(){
+ const st=current(),rr=group();if(!st)throw Error('Choose a company.');
+ if(rr.length)rfCheckMailRows(rr);
+ if(type.value==='none')return [];
+ if(type.value==='new')return [rfMailPlan(st,val('name'),val('to'),val('amount'),val('number'),val('desc'),val('due'),id).row];
+ if(!rr.length||rr[0].storeId!==st.id)throw Error('Select the customer first.');
+ if(type.value==='statement')return rr;
+ const bill=accountInvoices(rr).find(x=>x.rows[0].id===inv.value);if(!bill)throw Error('Select an invoice.');return bill.rows
+ }
+ function display(){
+ const mode=type.value,existing=['invoice','statement'].includes(mode);
+ show('pick',existing);show('invs',mode==='invoice');show('newdata',mode==='new'||(!existing&&auto.checked));show('docs',mode!=='none');
+ $('draft').textContent=mode==='none'?'Open draft':'Download PDF + open draft';
+ $('send').textContent=mode==='none'?'Send directly':'Send with PDF';
+ $('kind').querySelector('[value=new]').disabled=current()?.rfClientMode==='CONNECTED';
+ try{
+ const p=plan();source();
+ $('summary').textContent=(existing?'Resend only. No new charge.':p?(p.existing?'Existing account · ':'New account · ')+p.row.customer+' · '+money(p.row.owed)+' will be recorded after sending.':mode==='new'?'PDF only. Auto is off. No invoice will be saved.':auto.checked?'Enter a name and new charge above, or use separate Customer: and Amount: lines. Leave the amount empty for no charge.':'No new charge.')+(mode==='none'?'':' Direct send attaches the PDF. A webmail draft requires manual attachment.');
+ }catch(e){$('summary').textContent=e.message}
+ }
+ function fill(){
+ try{const rr=source();if(!rr.length)return;const statement=type.value==='statement',label=statement?'Account statement':'Invoice #'+rr[0].invoice;
+ $('subject').value=label+' — '+current().name;
+ $('body').value='Hello '+rr[0].customer+',\n\nPlease find your '+label.toLowerCase()+' attached. The balance due is '+money(accountBalance(rr))+'. Please let us know if you have any questions.\n\nThank you,\n'+current().name}catch{}
+ }
+ company.onchange=()=>{customerId='';for(const x of ['name','amount','to','subject','body','desc','due'])$(x).value='';type.value='none';configure()};
+ auto.onchange=()=>{const st=current();if(!st||auto.disabled)return;const old=st.rfAutoEmailBills;st.rfAutoEmailBills=auto.checked;if(!save()){st.rfAutoEmailBills=old;auto.checked=!!old}
+ $('state').textContent=auto.checked?'· ON':'· OFF';display()};
+ customer.onchange=()=>{$('to').value='';$('name').value='';loadBills();fill();display()};
+ inv.onchange=()=>{fill();display()};type.onchange=()=>{if(type.value==='new'){$('subject').value='';$('body').value=''}if(type.value==='none'){$('amount').value='';$('subject').value=subject;$('body').value=body}else fill();display()};
+ $('body').onchange=()=>{if(type.value!=='none'||!auto.checked)return;
+ const lines=val('body').split(/\r?\n/),extract=re=>lines.map(x=>x.match(re)?.[1]).filter(Boolean);
+ const names=extract(/^\s*(?:customer|name)\s*:\s*(.+)$/i),amounts=extract(/^\s*(?:amount|new charge)\s*:\s*(.+)$/i);
+ if(names.length===1&&amounts.length===1&&!val('amount')&&!/^(?:re:|fw:|fwd:)/i.test(val('subject'))){$('name').value=names[0].trim();$('amount').value=amounts[0].trim();display()}};
+ for(const key of ['name','amount','number','due','desc'])$(key).onchange=()=>{if(type.value==='new')fill();display()};
+ d.oninput=()=>{if(!pending)display()};
+ function lock(on){for(const el of d.querySelectorAll('input,textarea,select,button'))if(!['exit','confirmSent','cancelSent','pdf','download','copy'].includes(el.id))el.disabled=on;
+ if(!on)auto.disabled=!current()||current().rfClientMode==='CONNECTED'}
+ function close(){if(busy||pending&&!confirm('Close without saving the pending invoice?'))return;d.remove();if(accepted)render()}
+ $('exit').onclick=close;d.oncancel=e=>{e.preventDefault();close()};
+ function finalize(){
+ try{rfBookMail(pending);accepted=true;pending=null;show('confirmSent',false);show('cancelSent',false);note('Invoice saved. Close to refresh your accounts.');$('summary').textContent='Invoice saved once.'}
+ catch(e){note('Do not resend. '+e.message);show('confirmSent',true);$('confirmSent').textContent='Retry saving only'}
+ }
+ $('confirmSent').onclick=()=>{if(pending)finalize()};
+ $('cancelSent').onclick=()=>{pending=null;lock(false);show('confirmSent',false);show('cancelSent',false);note('No invoice recorded.')};
+ $('copy').onclick=async()=>{note(await rfCopyTextArea($('body'))?'Message copied.':'Select the text and press Ctrl+C.')};
+ async function run(action){
+ if(busy||window.rfReadOnly||!window.rfMailOwner)return;
+ const preview=['pdf','download'].includes(action);if(!preview&&(pending||accepted))return;
+ busy=true;lock(true);let win;
+ try{
+ const st=current(),rr=source(),p=preview?null:plan(),addr=val('to').trim(),sub=val('subject'),msg=val('body'),target=val('target');
+ if(!preview){
+ if(!addr||!$('to').checkValidity()||!/^[^\s@,;<>]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(addr)||!sub.trim()||!msg.trim())throw Error('Complete To, Subject and Message.');
+ if(action==='send'&&rfMailbox(st).email&&rfMailbox(st).email.toLowerCase()!==val('direct').toLowerCase())throw Error('Choose the verified sender for this store.');if(action==='send'&&!val('direct'))throw Error('Choose the verified sender first.');
+ if(!p&&action==='send'&&!confirm('Send '+(type.value==='none'?'email':type.value+' PDF')+' from '+val('direct')+' to '+addr+' for '+st.name+'?'))return; if(p&&!confirm((p.existing?'Add invoice to ':'Create account and invoice for ')+p.row.customer+' · '+money(p.row.owed)+' at '+st.name+' after sending?'))return;
+ }
+ if(action==='pdf'||action==='draft'&&target!=='Mail app'){win=window.open('about:blank','_blank');if(!win)throw Error('Allow pop-ups for Remitford and try again.');win.opener=null}
+ const pdf=rr.length&&type.value!=='none'?await rfLetter(st,rr,type.value==='statement'):null;
+ if(pdf&&action!=='send'){
+ const file=new File([Uint8Array.from(atob(pdf.content),x=>x.charCodeAt(0))],pdf.name,{type:'application/pdf'});
+ if(action==='share'){await navigator.share({files:[file],title:sub,text:msg})}
+ else {const url=URL.createObjectURL(file);setTimeout(()=>URL.revokeObjectURL(url),180000);
+ if(action==='pdf'){win.location.replace(url);return}
+ const link=document.createElement('a');link.href=url;link.download=pdf.name;link.click();if(action==='download')return}
+ }
+ if(action==='send'){
+ note('Sending…');const result=await rfMailRequest({action:'send',from:val('direct'),to:addr,subject:sub,body:msg,...(pdf?{pdf}:{})});
+ if(!result?.accepted)throw Error('Send not confirmed. Check your mail service before retrying.');
+ accepted=true;note('Email accepted for delivery.');const ev={id:result.messageId||uid(),type:'Outgoing email',date:new Date().toISOString(),status:'Accepted',to:addr,text:sub+'\n'+msg+(pdf?'\n'+pdf.name:'')};if(p){p.row.rfEvents=[ev];pending=p;finalize()}else{const links=[...accountGroups(db.payments.filter(x=>x.storeId===st.id)).values()].filter(g=>g.some(x=>String(x.email||'').toLowerCase()===addr.toLowerCase()));const anchor=type.value==='new'?null:group()[0]||(links.length===1?links[0][0]:null);if(anchor&&!rfRecordEvent(anchor,ev))note('Email accepted. History not saved. Do not resend.')}return
+ }
+ if(action==='draft'){const url=rfDraftURL(target,addr,sub,msg,rfMailbox(st).email);if(win)win.location.replace(url);else window.location.href=url}
+ note((action==='share'?'Check the recipient in your mail app. ':pdf?'Attach '+pdf.name+' in the draft. ':'')+'Check the sender · Direct send stays in Office.'+(p?' Then return here and confirm sending.':''));
+ if(p){pending=p;show('confirmSent',true);show('cancelSent',true)}
+ }catch(e){if(win&&!win.closed)win.close();note(e.message||'Unable to prepare email.')}
+ finally{busy=false;if(!pending&&!accepted)lock(false)}
+ }
+ for(const k of ['draft','send','download','share','pdf'])$(k).onclick=()=>run(k);
+ show('share',!!navigator.canShare?.({files:[new File(['test'],'test.pdf',{type:'application/pdf'})]}));
+ configure();if(kind!=='none')fill();document.body.append(d);d.showModal();
+ rfMailRequest({action:'status'}).then(x=>{if(!x.connected||!x.senders?.length){note('Direct sending needs a verified sender and Brevo connection. Print and download are available.');return;}senders=x.senders;$('direct').add(new Option('Choose sender',''));for(const item of senders)$('direct').add(new Option(item.email,item.email));$('direct').value=senders.find(x=>x.email.toLowerCase()===rfMailbox(current()).email.toLowerCase())?.email||'';show('directBox',true);$('send').parentNode.insertBefore($('send'),$('draft'));show('send',true)}).catch(()=>{});
 };
+
+function rfNumber(v){let s=String(v||'').replace(/\D/g,'');return s.length===10?'+1'+s:s.length===11&&s.startsWith('1')?'+'+s:''}
+function rfLines(rr){return [...new Set(rr.flatMap(r=>['phone','phone2','owner1Phone','owner2Phone','owner1OtherPhone','owner2OtherPhone'].map(k=>rfNumber(r[k]))).filter(Boolean))]}
+function rfRecordEvent(p,ev){
+ if(!p||!window.rfMailOwner||window.rfReadOnly)return false;
+ const old=p.rfEvents||[];
+ p.rfEvents=[ev,...old.filter(x=>x.id!==ev.id)];
+ if(!save()){p.rfEvents=old;return false}return true
+}
+function rfOfficePhone(id='',phone='',message='',sid=''){
+ if(!window.rfMailOwner||window.rfReadOnly)return alert('Only the owner can use connected communications.');
+ const groups=[...accountGroups(db.payments).values()];
+ const d=document.createElement('dialog');d.className='rf-mail-dialog';d.style.cssText='width:min(920px,96vw);max-height:92vh;overflow:auto;padding:20px';
+ d.innerHTML='<style>.rf-comms{display:grid;grid-template-columns:1fr 1fr;gap:18px}.rf-comms input[type=checkbox]{width:auto;margin-right:7px}.rf-comms button{margin:4px 3px 4px 0}.rf-comms article{padding:12px;border-bottom:1px solid #d9e3ef;overflow-wrap:anywhere;white-space:pre-wrap}.rf-comms small{display:block;color:#546981}.rf-comms details{margin:10px 0}.rf-comms summary{cursor:pointer;font-weight:600}@media(max-width:720px){.rf-comms{grid-template-columns:1fr}}</style><button id="exit" class="light" style="float:right">Close</button><h2>Communications</h2><p id="cap" class="hint">Checking Twilio…</p><div class="rf-comms"><section><label>Find customer<input id="search" type="search" placeholder="Name or phone"></label><select id="who" aria-label="Account"></select><label>Customer number<select id="number"></select></label><label>Your callback number<input id="agent" type="tel" placeholder="Your own phone"></label><small>Twilio calls you first. Answer to connect to the customer. Both legs may incur charges.</small><details><summary>Recording &amp; AI</summary><label><input id="record" type="checkbox">All parties already consented to recording this call</label><label><input id="ai" type="checkbox">Transcribe and summarize using OpenAI after the call</label><small>Additional charges may apply. Keep this panel open through processing.</small></details><button class="primary" id="dial">Call with Twilio</button><button id="stop" class="red" hidden>End call</button><hr><label>Text service<select id="provider"><option>Twilio</option><option>Telnyx</option></select></label><textarea id="text" dir="auto" rows="4" placeholder="English or אידיש" maxlength="1500"></textarea><details><summary>Add picture</summary><input id="media" placeholder="Public HTTPS image URL"><small>Use only non-confidential images.</small></details><label><input type="checkbox" id="consent">Eligible first-party message with recipient opt-in and approved sender. No third-party collections.</label><button class="primary" id="sms">Send text</button><button class="light" id="email">Email</button><button class="light" id="statement">Statement</button><button class="light" id="invoice">Invoice</button><p id="out" role="status"></p></section><section><h3>Customer history</h3><label><input type="checkbox" id="sync">Refresh Twilio history every minute while open</label><button id="refresh" class="light">Refresh history</button><small id="histStatus"></small><div id="history"></div></section></div>';
+ const $=k=>d.querySelector('#'+k),v=k=>$(k).value,status=t=>$('out').textContent=t;
+ const rows=()=>accountRows(v('who')),client=()=>rows()[0];
+ let calls=null,remote=[],busy=false,active=false,timer,checking=false;
+ function options(){
+ const q=v('search').trim().toLowerCase(),target=rfNumber(phone);
+ $('who').replaceChildren(new Option('Choose account',''));
+ for(const g of groups)if(!q||[g[0].customer,...rfLines(g)].join(' ').toLowerCase().includes(q))$('who').add(new Option(stName(g[0].storeId)+' · '+g[0].customer,g[0].id));
+ const matches=groups.filter(g=>id?g.some(r=>r.id===id):target&&(!sid||g[0].storeId===sid)&&rfLines(g).includes(target));
+ if(matches.length===1&&!q)$('who').value=matches[0][0].id;
+ if(q&&$('who').options.length===2)$('who').selectedIndex=1;
+ change()
+ }
+ function change(){
+ remote=[];const nums=rfLines(rows());$('number').replaceChildren(...nums.map(n=>new Option(n,n)));
+ if(nums.includes(rfNumber(phone)))$('number').value=rfNumber(phone);
+ $('text').value=id&&rows().some(r=>r.id===id)?message:'';$('media').value='';
+ for(const k of ['consent','record','ai'])$(k).checked=false;
+ status('');$('histStatus').textContent='';draw();if($('sync').checked)refresh()
+ }
+ function draw(){
+ const all=new Map(remote.map(e=>[e.id,e]));
+ for(const r of rows())for(const e of r.rfEvents||[])all.set(e.id,{...e,status:all.get(e.id)?.status||e.status});
+ const host=$('history');host.replaceChildren();
+ for(const event of [...all.values()].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))){
+ const el=document.createElement('article'),h=document.createElement('b'),meta=document.createElement('small');
+ h.textContent=event.type+' · '+event.status;meta.textContent=new Date(event.date).toLocaleString()+'  '+(event.to||'');
+ el.append(h,meta,document.createTextNode(event.text||''));
+ if(event.summary)el.append(document.createTextNode('\nAI summary · '+event.summary));
+ if(event.transcript){const detail=document.createElement('details');detail.innerHTML='<summary>Transcript</summary>';detail.append(document.createTextNode(event.transcript));el.append(detail)}
+ if(event.type==='Twilio call'&&!event.summary){const b=document.createElement('button');b.className='light mini';b.textContent=event.ai?'Update & summarize':'Update call';b.onclick=()=>check(event);el.append(b)}
+ host.append(el)}
+ if(!all.size)host.textContent='No saved conversations for this account.'
+ }
+ async function refresh(){
+ const n=v('number'),p=client();if(!p||!n)return;
+ if(groups.filter(g=>rfLines(g).includes(n)).length!==1){$('histStatus').textContent='Shared number. Automatic matching paused.';return}
+ try{const x=await rfMailRequest({action:'history',to:n});if(client()!==p||n!==v('number'))return;
+ remote=x.events;$('histStatus').textContent='Updated '+new Date().toLocaleTimeString();draw()
+ }catch(e){$('histStatus').textContent=e.message}
+ }
+ async function check(event){
+ if(checking)return;checking=true;
+ try{const p=rows().find(r=>r.rfEvents?.some(x=>x.id===event.id));if(!p)return;
+ const q={sid:event.id,to:event.to},r=await rfMailRequest({action:'callStatus',...q});
+ let updated={...event,status:r.status,text:r.answered?r.duration+' seconds':'Agent leg · '+r.status};
+ if(!['in-progress','queued','ringing','initiated'].includes(r.status)){
+ if(calls?.id===event.id){active=false;clearInterval(timer);$('stop').hidden=true;freeze(false)}
+ if(event.ai&&r.answered&&r.status==='completed'&&!event.summary){status('Processing recording…');try{Object.assign(updated,await rfMailRequest({action:'analyzeCall',...q,consent:true}));status('Summary saved. Verify before relying on it.')}catch(e){status(e.message+' Use Update & summarize to retry.')}}
+ }
+ if(updated.status!==event.status||updated.text!==event.text||updated.summary!==event.summary)rfRecordEvent(p,updated);
+ if(calls?.id===event.id)calls=updated;draw()
+ }catch(e){status(e.message)}finally{checking=false}
+ }
+ function freeze(yes){for(const k of ['dial','sms','search','who','number','provider','agent'])$(k).disabled=yes}
+ async function contact(call){
+ if(busy||active)return;
+ try{
+ const p=client(),to=v('number'),agent=rfNumber(v('agent'));if(!p||!to)throw Error('Select a customer with a saved US number.');rfCheckMailRows(rows());
+ const record=$('record').checked,ai=$('ai').checked;
+ if(call&&(!agent||agent===to))throw Error('Enter your own callback number.');
+ if(call&&ai&&!record)throw Error('AI needs a recording with prior consent.');
+ if(!call&&(!$('consent').checked||!v('text').trim()))throw Error('Enter text and confirm sender eligibility and opt-in.');
+ if(!confirm((call?'Call ':'Send to ')+p.customer+' · '+to+' for '+stName(p.storeId)+'? Provider charges may apply.'))return;
+ busy=true;freeze(true);status('Contacting provider…');
+ const result=await rfMailRequest(call?{action:'call',agent,to,record,consent:record}:{action:'text',provider:v('provider'),to,body:v('text'),media:v('media'),firstParty:true,consent:true});
+ const ev={date:new Date().toISOString(),id:result.id,to,status:result.status,type:call?'Twilio call':v('provider')+' text',text:call?'Calling your phone':v('text'),ai:call&&ai,record:call&&record};
+ const saved=rfRecordEvent(p,ev);draw();status((call?'Answer your callback.':'Submitted · '+result.status)+(saved?'':' History save failed. Do not resend.'));
+ if(call){active=true;calls=ev;$('stop').hidden=false;timer=setInterval(()=>check(calls),9000);sessionStorage.setItem('rfAgentPhone',agent)}
+ else{$('text').value='';$('consent').checked=false;$('media').value=''}
+ }catch(e){status(e.message)}finally{busy=false;freeze(active)}
+ }
+ $('stop').onclick=async()=>{try{await rfMailRequest({action:'hangup',sid:calls.id});status('End requested.');await check(calls)}catch(e){status(e.message)}};
+ $('who').onchange=change;$('number').onchange=()=>{remote=[];$('consent').checked=false;draw();refresh()};$('search').oninput=options;
+ $('sms').onclick=()=>contact(false);$('dial').onclick=()=>contact(true);
+ $('agent').value=sessionStorage.getItem('rfAgentPhone')||'';
+ for(const k of ['email','statement','invoice'])$(k).onclick=()=>{const p=client();if(!p)return status('Select a customer.');rfComposeCompany(p.storeId,accountContactEmail(rows()),'','',p.id,k==='email'?'none':k)};
+ $('refresh').onclick=refresh;$('sync').checked=localStorage.rfPhoneSync==='1';$('sync').onchange=()=>{localStorage.rfPhoneSync=$('sync').checked?'1':'0';if($('sync').checked)refresh()};
+ const interval=setInterval(()=>{if(!d.isConnected){clearInterval(interval);clearInterval(timer)}else if($('sync').checked)refresh()},60000);
+ function exit(){if(busy||active&&!confirm('The call will continue. Automatic updates will stop until you update this call from history. Close?'))return;clearInterval(interval);clearInterval(timer);d.remove()}
+ $('exit').onclick=exit;d.oncancel=e=>{e.preventDefault();exit()};
+ document.body.append(d);d.showModal();options();
+ rfMailRequest({action:'capabilities'}).then(r=>{$('cap').textContent=r.info+' '+r.line+' · Email delivery '+(r.delivery?'key present':'not linked')+' · Inbox '+(r.inbox?'key present':'not linked')+' · AI '+(r.ai?'key present':'not linked');$('provider').options[1].disabled=!r.telnyx}).catch(e=>$('cap').textContent=e.message)
+}
+
+let rfInboxRunning=false;
+async function rfInboxPoll(host){
+ if(!window.rfMailOwner||window.rfReadOnly||rfInboxRunning)return;
+ rfInboxRunning=true;
+ try{
+ const {messages}=await rfMailRequest({action:'inbox'});
+ if(host)host.replaceChildren();
+ const address=v=>String(v||'').replace(/^.*<([^>]+)>.*$/,'$1').trim().toLowerCase();
+ const groups=[...accountGroups(db.payments).values()];
+ for(const m of messages){
+ const sender=address(m.from),eligible=db.stores.filter(st=>st.rfIntake?.sender&&address(st.rfIntake.sender)===sender&&st.rfIntake.auto&&st.rfClientMode!=='CONNECTED');
+ const seen=()=>db.payments.some(r=>r.rfInboundId===m.id||r.rfEvents?.some(e=>e.id===m.id));
+ const matches=groups.filter(g=>g.some(r=>r.email&&address(r.email)===sender));
+ let row=document.createElement('details'),head=document.createElement('summary'),note=document.createElement('p');
+ head.textContent=m.from+' · '+m.subject;row.append(head,note);if(host)host.append(row);
+ const read=async()=>await rfMailRequest({action:'readEmail',id:m.id});
+ row.ontoggle=async()=>{if(!row.open||row.dataset.read)return;row.dataset.read='1';
+ try{const mail=await read();const body=document.createElement('p');body.dir='auto';body.style.whiteSpace='pre-wrap';body.textContent=mail.text||'No plain text. Attachments: '+mail.attachments;row.append(body);
+ const sel=document.createElement('select');sel.add(new Option('Assign company',''));for(const st of db.stores)if(st.rfClientMode!=='CONNECTED')sel.add(new Option(st.name,st.id));row.append(sel);
+ const b=document.createElement('button');b.className='light';b.textContent='Extract bills with AI';row.append(b);
+ b.onclick=async()=>{if(!sel.value)return note.textContent='Select a manual store.';const st=store(sel.value);if(!confirm('Send this email and supported attachments to OpenAI for extraction?'))return;
+ b.disabled=true;try{const result=await rfMailRequest({action:'extract',id:m.id});note.textContent='Review extracted invoices · '+result.bills.length;
+ for(const bill of result.bills){const btn=document.createElement('button');btn.className='light';btn.textContent=st.name+' · '+bill.customer+' · #'+bill.invoice+' · $'+bill.amount;
+ btn.onclick=()=>{try{if(confirm('Verify source and add this invoice?\n'+JSON.stringify(bill,null,2))){rfAddInbound(st,bill,m.id);btn.disabled=true;note.textContent='Invoice saved.'}}catch(e){note.textContent=e.message}};row.append(btn)}
+ }catch(e){note.textContent=e.message}finally{b.disabled=false}}}catch(e){note.textContent=e.message}};
+ if(seen()){note.textContent='Already linked';continue}
+ try{
+ if(eligible.length===1){
+ const st=eligible[0],mail=await read(),lines=mail.text.trim().split(/\r?\n/),data={};
+ if(mail.attachments||lines.length>12||!lines.every(l=>{const a=l.match(/^(Customer|Invoice|Amount|Date|Due|Email|Description|Code):\s*(.+)$/i);if(!a||Object.hasOwn(data,a[1].toLowerCase()))return false;data[a[1].toLowerCase()]=a[2].trim();return true})||!st.rfIntake.code||data.code!==st.rfIntake.code)throw Error('Review required. Use the exact bill format and company code for automatic import.');
+ rfAddInbound(st,data,m.id);note.textContent='Automatically imported.'
+ }else if(!eligible.length&&matches.length===1&&store(matches[0][0].storeId)?.rfIntake?.sync){
+ const mail=await read();if(rfRecordEvent(matches[0][0],{id:m.id,date:m.date,type:'Incoming email',status:'Received',text:m.subject+'\n'+mail.text.slice(0,6000)}))note.textContent='Linked to customer.'
+ }else note.textContent='Unassigned · review sender and company.'
+ }catch(e){note.textContent=e.message}
+ }
+ if(host&&!messages.length)host.textContent='No incoming emails yet.'
+ }catch(e){if(host)host.textContent=e.message}finally{rfInboxRunning=false}
+}
+function rfAddInbound(st,bill,messageId){
+ if(!bill.customer||!bill.invoice||!bill.amount||!rfDateInput(bill.date)||bill.due&&!rfDateInput(bill.due))throw Error('Check customer, invoice number, amount and dates.');
+ const p=rfMailPlan(st,String(bill.customer),String(bill.email||''),String(bill.amount),String(bill.invoice),String(bill.description||''),bill.due||'',uid());
+ Object.assign(p.row,{invoiceDate:bill.date,rfInboundId:messageId,notes:'Imported from received invoice'});
+ db.payments.push(p.row);if(!save()){db.payments=db.payments.filter(x=>x!==p.row);throw Error('Not saved. Refresh and check history.')}
+}
+function rfOfficeInbox(){
+ if(!window.rfMailOwner||window.rfReadOnly)return;
+ const d=document.createElement('dialog');d.className='rf-mail-dialog';d.innerHTML='<button class="light" style="float:right">Close</button><h2>Incoming email</h2><p>Receives the latest 50 emails via Resend. Enabled stores sync every two minutes while Office is open.</p><details><summary>Automatic intake by company</summary><select></select><label><input type="checkbox" style="width:auto"> Match email by unique customer address</label><label><input type="checkbox" style="width:auto"> Import structured bills automatically</label><label>Trusted client email<input type="email"></label><p></p><pre style="white-space:pre-wrap"></pre><button class="primary">Save settings</button></details><hr><div>Checking inbox…</div>';
+ const [close,saveBtn]=d.querySelectorAll('button'),sel=d.querySelector('select'),[sync,auto,email]=d.querySelectorAll('input'),host=d.querySelector('div');
+ for(const s of db.stores)sel.add(new Option(s.name,s.id));let code;
+ sel.onchange=()=>{const s=store(sel.value);if(!s)return;const c=s.rfIntake||{};sync.checked=!!c.sync;auto.disabled=s.rfClientMode==='CONNECTED';auto.checked=!!c.auto&&!auto.disabled;email.value=c.sender||'';code=c.code||crypto.randomUUID();d.querySelector('pre').textContent='After saving, give this format only to the trusted sender.\nCustomer: Sample Company\nInvoice: 123\nAmount: 125.00\nDate: '+today()+'\nCode: '+code+'\nOptional lines — Due, Email, Description. Attachments require review.'};
+ saveBtn.onclick=()=>{const s=store(sel.value);if(!s)return;if(auto.checked&&(!email.value||!email.reportValidity()))return alert('Enter the approved sender.');const old=s.rfIntake;s.rfIntake={sync:sync.checked,auto:auto.checked,sender:email.value.trim(),code};if(!save()){s.rfIntake=old;return}d.querySelector('details p').textContent='Settings saved.'};
+ sel.onchange();close.onclick=()=>d.remove();d.onclose=()=>d.remove();document.body.append(d);d.showModal();rfInboxPoll(host)
+}
+if(window.rfMailOwner&&!window.rfReadOnly)setInterval(()=>{if(db.stores.some(s=>s.rfIntake?.auto||s.rfIntake?.sync))rfInboxPoll()},120000);
 window.rfCompanyEmailSettings=function(){
  if(window.rfReadOnly)return;
  const bg=document.createElement('div');bg.className='modalbg show';const panel=document.createElement('div');panel.className='modal';
@@ -1318,6 +1643,7 @@ function rfInstallSimpleWorkspace(){
   const button=document.createElement('button');button.textContent='✉ Email';button.className=page==='email'?'active':'';button.onclick=()=>switchPage('email');
   const payments=[...nav.querySelectorAll('button')].find(b=>b.textContent.includes('Payments'));
   if(payments)payments.after(button);else nav.append(button);
+ if(window.rfMailOwner){const phone=document.createElement('button');phone.textContent='Communications';phone.onclick=()=>rfOfficePhone();button.before(phone)}
  };
  const previousRender=render;
  render=function(){if(page==='email'&&!window.rfReadOnly){navRender();rfEmailCenter();return}previousRender();};
