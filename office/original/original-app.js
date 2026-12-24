@@ -785,37 +785,27 @@ async function rfCopyAndOpenVoice(area,raw,index,note,container){
  if(!number){note.textContent='Enter a valid customer phone number.';return}
  const message=area.value;
  if(!message.trim()){note.textContent='Enter a message first.';return}
- container.querySelector('.rf-voice-retry')?.remove();
- // Start clipboard write directly from the user's click before opening another window.
- let copyPromise=null;
- if(navigator.clipboard?.writeText&&window.isSecureContext){
-  try{copyPromise=navigator.clipboard.writeText(message)}catch(e){}
- }
- // Fallback for browsers without the async clipboard API.
- let fallback=false;
+ container.querySelector('.rf-voice-helper')?.remove();
+ // Clipboard supports only one item at a time. Copy the message first, then offer a separate copy-number action.
+ let copyPromise;
+ try{if(navigator.clipboard?.writeText&&window.isSecureContext)copyPromise=navigator.clipboard.writeText(message)}catch(e){}
  if(!copyPromise){
   area.focus();area.select();
-  try{fallback=!!document.execCommand('copy')}catch(e){}
+  try{copyPromise=Promise.resolve(!!document.execCommand('copy'))}catch(e){copyPromise=Promise.resolve(false)}
  }
- // Launch the conversation within the same click; never wait before calling window.open.
- const url=rfVoiceTextUrl(number,index);
- const voiceWindow=window.open(url,'RemitfordGoogleVoice');
- let copied=fallback;
- if(copyPromise){
-  try{await copyPromise;copied=true}catch(e){
-   // Clipboard permission denied: keep the text selected for manual Ctrl+C.
-   area.focus();area.select();
-   try{copied=!!document.execCommand('copy')}catch(e){}
-  }
- }
- note.textContent=(copied?'Text copied to clipboard. ':'Automatic copying was blocked; press Ctrl+C in Remitford. ')+
-  (voiceWindow?'Google Voice opened. ':'Google Voice pop-up was blocked. ')+
-  'For '+number+', paste with Ctrl+V in the message box and press Send. Google Voice does not allow Remitford to insert or send text automatically.';
- if(!voiceWindow){
-  const retry=document.createElement('button');retry.type='button';retry.className='light rf-voice-retry';retry.textContent='Open Google Voice';
-  retry.onclick=()=>{const w=window.open(url,'RemitfordGoogleVoice');if(w)retry.remove()};
-  container.append(retry);
- }
+ const voiceWindow=window.open('https://voice.google.com/u/'+(Number.isInteger(Number(index))&&Number(index)>=0&&Number(index)<=9?Number(index):0)+'/messages','RemitfordGoogleVoice');
+ let copied=false;
+ try{copied=!!(await copyPromise)}catch(e){}
+ const helper=document.createElement('div');helper.className='rf-voice-helper';helper.style.cssText='padding:12px;margin-top:10px;border:1px solid #c8d8e7;border-radius:8px;background:#f3f7fc';
+ const instruction=document.createElement('p');instruction.textContent=(copied?'Message copied. ':'Clipboard blocked. Use Copy message below. ')+(voiceWindow?'Google Voice opened. ':'Allow pop-ups to open Google Voice. ')+'In Google Voice click Send a message, enter the number below, then paste the message and press Send.';
+ const phone=document.createElement('input');phone.type='text';phone.readOnly=true;phone.value=number;phone.setAttribute('aria-label','Customer phone number');phone.style.cssText='width:100%;max-width:250px;margin:6px 0';
+ const buttons=document.createElement('div');buttons.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px';
+ function action(label,fn){const b=document.createElement('button');b.type='button';b.className='light';b.textContent=label;b.onclick=fn;buttons.append(b);return b}
+ action('Copy number',async()=>{let ok=false;try{await navigator.clipboard.writeText(number);ok=true}catch(e){phone.focus();phone.select();try{ok=!!document.execCommand('copy')}catch(e){}}instruction.textContent=ok?'Number copied. Paste it into the New message recipient field in Google Voice. Then return here and click Copy message.':'Number selected. Press Ctrl+C, then paste into Google Voice.'});
+ action('Copy message',async()=>{let ok=false;try{await navigator.clipboard.writeText(area.value);ok=true}catch(e){area.focus();area.select();try{ok=!!document.execCommand('copy')}catch(e){}}instruction.textContent=ok?'Message copied. Paste it into Google Voice with Ctrl+V, then press Send.':'Message selected. Press Ctrl+C, then paste into Google Voice.'});
+ action('Open Google Voice',()=>window.open('https://voice.google.com/u/'+(Number(index)||0)+'/messages','RemitfordGoogleVoice'));
+ helper.append(instruction,phone,buttons);container.append(helper);
+ note.textContent='Google Voice does not reliably open a recipient from a link. Use the number and message controls below.';
 }
 
 function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
