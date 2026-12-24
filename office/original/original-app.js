@@ -785,19 +785,22 @@ async function rfCopyAndOpenVoice(area,raw,index,note,container){
  if(!number){note.textContent='Enter a valid customer phone number.';return}
  if(!area.value.trim()){note.textContent='Enter a message first.';return}
  container.querySelector('.rf-voice-retry')?.remove();
+ // Copy while the Remitford tab still has focus and the click gesture is active.
+ area.focus();area.select();
+ let copied=false;
+ try{copied=document.execCommand('copy')}catch(e){}
+ // Open within the same user gesture, before awaiting clipboard permissions.
  const url=rfVoiceTextUrl(number,index);
- // Open synchronously during the click to avoid browsers blocking a window after clipboard awaits.
- const voiceWindow=window.open(url,'RemitfordGoogleVoice');
- const copied=await rfCopyTextArea(area);
- if(copied){
-  note.textContent='Message copied and Google Voice opened for '+number+'. Paste (Ctrl+V), check the recipient, and press Send in Google Voice.';
- }else{
-  note.textContent='Google Voice opened for '+number+'. Clipboard permission was blocked; the message is selected. Press Ctrl+C, then paste into Google Voice and press Send.';
+ const w=window.open(url,'RemitfordGoogleVoice');
+ if(!copied){
+  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(area.value);copied=true}}catch(e){}
  }
- if(voiceWindow){try{voiceWindow.focus()}catch(e){}return}
- note.textContent+=' Your browser blocked the Google Voice window.';
- const retry=document.createElement('button');retry.type='button';retry.className='light rf-voice-retry';retry.textContent='Open Google Voice for '+number;
- retry.onclick=()=>{const w=window.open(url,'RemitfordGoogleVoice');if(w){w.focus();retry.remove()}};
+ note.textContent=(copied?'Message copied. ':'Message selected; press Ctrl+C to copy. ')+
+  'Google Voice '+(w?'opened':'was blocked')+' for '+number+
+  '. If the conversation did not open, select New message and enter the number. Paste (Ctrl+V) and press Send.';
+ if(w)return;
+ const retry=document.createElement('button');retry.type='button';retry.className='light rf-voice-retry';retry.textContent='Open Google Voice';
+ retry.onclick=()=>{const next=window.open(url,'RemitfordGoogleVoice');if(next)retry.remove()};
  container.append(retry);
 }
 
@@ -850,7 +853,7 @@ function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
  const actions=document.createElement('div');actions.className='modalactions';
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>modal.remove();
  const copy=document.createElement('button');copy.className='light';copy.textContent='Copy';copy.onclick=async()=>{if(await rfCopyTextArea(area))copy.textContent='Copied';else note.textContent='Message selected. Press Ctrl+C to copy.'};
- const send=document.createElement('button');send.className='primary';send.textContent=preferredType==='text'?(window.rfMailOwner?'Review text':'Copy & open Google Voice'):'Review email & PDF';
+ const send=document.createElement('button');send.className='primary';send.textContent=preferredType==='text'?'Copy text & open Google Voice':'Review email & PDF';
  send.onclick=async()=>{if(blocked){alert('This account is on hold or disputed. Review before contacting the customer.');return}
  if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');const subjectLine=language.value==='yi'?'וועגן אייער קאנטע - '+company:subject;if(!window.rfMailOwner){note.textContent='Only the office owner can open email drafts.';return}
  return rfComposeCompany(p.storeId,recipient.value,subjectLine,area.value,id)}
