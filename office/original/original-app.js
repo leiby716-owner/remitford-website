@@ -534,7 +534,7 @@ function rfCollectorStyleAccount(id,rr){if(window.rfGOpen)setTimeout(window.rfGO
  const callRows=history.map(x=>'<div class="rf-call-entry"><b>'+esc(x.date||'—')+'</b><span>'+esc(x.result||x.type||'Action')+'</span><div>'+esc(x.note||x.notes||'')+'</div></div>').join('');
  const controls='<div class="rf-call-form"><label>What happened?</label><select id="rf-call-outcome" onchange=""><option>Completed</option><option>Promise to pay</option><option>Disputed / hold</option><option>Reschedule</option></select><textarea id="rf-call-note" placeholder="Note (optional)" rows="2"></textarea><div class="rf-inline-actions"><span>Follow up on</span><input type="date" id="rf-call-date"><button class="light mini" onclick="document.getElementById(\'rf-call-date\').value=workDate(1)">Tomorrow</button><button class="light mini" onclick="document.getElementById(\'rf-call-date\').value=workDate(7)">Next week</button><button class="primary mini" onclick="rfCollectorSaveCall(\''+esc(id)+'\')">Log call</button></div></div>';
  const style='<style>.rf-collector-contact-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:9px}.rf-collector-contact-actions b{font-size:13px!important;font-weight:600;text-align:left!important;margin-right:4px}.rf-collector-contact-actions button{padding:5px 11px}.rf-collector-identity{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#f6f7f9;border-bottom:1px solid #dce3eb;padding:18px 22px}.rf-collector-identity h2{margin:0 0 5px;font-size:24px}.rf-identity-contact{font-size:13px;color:#50657a}.rf-collector-identity b{font-size:25px;display:block;text-align:right}.rf-collector-identity small{display:block;text-align:right;color:#50657a}.rf-collector-account{background:#fff;border:0;border-radius:0;margin:0;overflow:hidden;color:#172d44;box-shadow:none}.rf-collector-account .rf-account-overview{padding:16px 20px 10px;background:#f5f6f8}.rf-collector-account .rf-pledge-filters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.rf-collector-account .rf-pill{display:inline-flex;padding:6px 13px;background:#edf4fa;border:1px solid #dce6f0;border-radius:22px;font-size:12px}.rf-collector-account .rf-collector-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #e1e7ee;border-radius:10px;overflow:hidden;background:#fff}.rf-collector-account .rf-collector-totals>div{padding:13px 17px;border-right:1px solid #e1e7ee}.rf-collector-account .rf-collector-totals small{display:block;color:#637488;font-size:12px}.rf-collector-account .rf-collector-totals strong{font-size:24px;font-weight:750}.rf-collector-account .rf-collector-totals>div:last-child strong{color:#173e67}.rf-collector-account .rf-section{padding:15px 20px;border-top:0}.rf-collector-account .rf-call-form{display:grid;gap:8px}.rf-collector-account .rf-call-form select,.rf-collector-account .rf-call-form textarea{width:100%;padding:11px;border:1px solid #cbd3dc;border-radius:5px;background:#fff}.rf-collector-account .rf-call-form input[type=date]{padding:7px;border:1px solid #cbd3dc;border-radius:5px}.rf-collector-account h3{font-size:15px;margin:0 0 10px}.rf-collector-account .rf-inline-actions{display:flex;flex-wrap:wrap;gap:8px}.rf-collector-account table{width:100%;border-collapse:collapse;font-size:13px}.rf-collector-account th{background:#f1f5f9;color:#4c6177}.rf-collector-account td,.rf-collector-account th{padding:9px;border-bottom:1px solid #e6ebf0;text-align:left}.rf-collector-account details{border-top:1px solid #e7ecf2;padding:0 20px}.rf-collector-account details summary{font-size:14px;font-weight:700;padding:15px 0;cursor:pointer}.rf-collector-account .rf-call-entry{border-bottom:1px solid #edf0f4;padding:9px 0}.rf-collector-account .rf-call-entry span{margin-left:12px}.rf-collector-account .rf-call-entry div{color:#53667a;margin-top:4px}.rf-legacy-details{background:#f9fbfe;border:1px solid #dfe6ee;border-radius:12px;padding:10px 16px;margin:14px 0}.rf-legacy-details>summary{font-weight:700;cursor:pointer;padding:8px;color:#234668}@media(max-width:650px){.rf-collector-account .rf-collector-totals{grid-template-columns:1fr}.rf-collector-account .rf-collector-totals>div{border-right:0;border-bottom:1px solid #e1e7ee}}</style>';
- return style+'<div class="rf-collector-account rf-simple-account"><section class="rf-section"><h3>Account balance</h3><div class="rf-collector-totals"><div><small>Total billed</small><strong>'+money(billed)+'</strong></div><div><small>Paid</small><strong>'+money(paid)+'</strong></div><div><small>Still due</small><strong>'+money(balance)+'</strong></div></div></section><section class="rf-section"><h3>Open bills</h3>'+(collectorPledges.length?table(['Date','Campaign','Reason','Fundraiser','Original','Paid','Due'],collectorPledgeRows):table(['Date','Bill','Original','Paid','Due'],pledgeRows))+'</section><section class="rf-section"><h3>Next follow-up: '+esc(w.due||k.follow||'Not scheduled')+'</h3><details><summary>Log a call or set follow-up</summary>'+controls+'</details></section><details open><summary>Payments ('+(collectorPayments.length||payments.length)+')</summary>'+(collectorPayments.length?table(['Date','Method','For','Amount'],collectorPaymentRows):table(['Date','Method','Bill','Amount','Status'],paymentRows))+'</details><details><summary>Calls and notes ('+(collectorCalls.length||history.length)+')</summary>'+(collectorCalls.length?collectorCalls.map(x=>'<div class="rf-call-entry">'+esc(typeof x==='string'?x:JSON.stringify(x))+'</div>').join(''):callRows||'<p>No calls recorded.</p>')+'</details>'+(window.rfGOpen?'<details id="rfGHistory" data-row="'+esc(p.id)+'"><summary>Gmail</summary></details>':'')+'<details><summary>Messages ('+collectorTexts.length+')</summary>'+(collectorTexts.length?collectorTexts.map(x=>'<div class="rf-call-entry">'+esc(typeof x==='string'?x:JSON.stringify(x))+'</div>').join(''):'<p>No messages imported.</p>')+'</details><details><summary>Payment plan</summary><p>'+esc(rfKvmPlan(k)||'No plan recorded')+'</p></details></div>';
+ return style+'<div class="rf-collector-account rf-simple-account"><section class="rf-section"><h3>Account balance</h3><div class="rf-collector-totals"><div><small>Total billed</small><strong>'+money(billed)+'</strong></div><div><small>Paid</small><strong>'+money(paid)+'</strong></div><div><small>Still due</small><strong>'+money(balance)+'</strong></div></div></section>'+(window.rfVHistory?window.rfVHistory(p):'')+'<section class="rf-section"><h3>Open bills</h3>'+(collectorPledges.length?table(['Date','Campaign','Reason','Fundraiser','Original','Paid','Due'],collectorPledgeRows):table(['Date','Bill','Original','Paid','Due'],pledgeRows))+'</section><section class="rf-section"><h3>Next follow-up: '+esc(w.due||k.follow||'Not scheduled')+'</h3><details><summary>Log a call or set follow-up</summary>'+controls+'</details></section><details open><summary>Payments ('+(collectorPayments.length||payments.length)+')</summary>'+(collectorPayments.length?table(['Date','Method','For','Amount'],collectorPaymentRows):table(['Date','Method','Bill','Amount','Status'],paymentRows))+'</details><details><summary>Calls and notes ('+(collectorCalls.length||history.length)+')</summary>'+(collectorCalls.length?collectorCalls.map(x=>'<div class="rf-call-entry">'+esc(typeof x==='string'?x:JSON.stringify(x))+'</div>').join(''):callRows||'<p>No calls recorded.</p>')+'</details>'+(window.rfGOpen?'<details id="rfGHistory" data-row="'+esc(p.id)+'"><summary>Gmail</summary></details>':'')+'<details><summary>Messages ('+collectorTexts.length+')</summary>'+(collectorTexts.length?collectorTexts.map(x=>'<div class="rf-call-entry">'+esc(typeof x==='string'?x:JSON.stringify(x))+'</div>').join(''):'<p>No messages imported.</p>')+'</details><details><summary>Payment plan</summary><p>'+esc(rfKvmPlan(k)||'No plan recorded')+'</p></details></div>';
 }
 function rfCustomerSummary(id,rr){
  const m=smartMeta(rr), info=m.profile||{}, w=rr.find(x=>x.workflow)?.workflow||{}, bills=accountInvoices(rr), payments=rr.filter(x=>cleared(x.status)&&num(x.paid)>0).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))), last=payments[0], history=(w.history||[]).filter(x=>x.date).sort((a,b)=>String(b.date).localeCompare(String(a.date))), contact=history[0];
@@ -691,7 +691,7 @@ function rfMountUsers(root){
 
 (()=>{
 const rx=/(?<![\w\d])(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}(?![\w\d])/g;
-function decorate(){for(const root of document.querySelectorAll('#app,.modalbg.show,.rf-account-dialog')){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const nodes=[];while(w.nextNode())nodes.push(w.currentNode);for(const n of nodes){const e=n.parentElement;if(!e||e.closest('.rf-call-processed,a,button,input,textarea,select,script,style,.receipt,.rf-fixed-call,[contenteditable]'))continue;const t=n.nodeValue;const matches=[...t.matchAll(rx)];if(!matches.length)continue;const cell=e.closest('td');const header=cell?.closest('table')?.querySelectorAll('thead th, tr:first-child th')[cell.cellIndex];const context=(e.parentElement?.textContent||'').slice(0,250);if(!/phone|telephone|mobile|cell|whatsapp/i.test((header?.textContent||'')+' '+context)&&!/^\s*(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}\s*$/.test(t))continue;if(n.nextSibling?.classList?.contains('rf-fixed-call'))continue;let f=document.createDocumentFragment(),pos=0;for(const m of matches){let end=m.index+m[0].length;f.append(document.createTextNode(t.slice(pos,end)));let digits=m[0].replace(/\D/g,'');if(digits.length===10)digits='1'+digits;const a=document.createElement('a');a.className='rf-fixed-call';a.href='https://voice.google.com/u/0/calls?a=nc,'+encodeURIComponent('+'+digits);a.target='_self';a.textContent='☎ Call';a.title='Call '+m[0]+(window.rfMailOwner?' using Twilio':' using Google Voice');a.addEventListener('click',ev=>ev.stopPropagation());f.append(a);pos=end;}f.append(document.createTextNode(t.slice(pos)));const wrap=document.createElement('span');wrap.className='rf-call-processed';wrap.append(f);n.replaceWith(wrap);}}}
+function decorate(){for(const root of document.querySelectorAll('#app,.modalbg.show,.rf-account-dialog')){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const nodes=[];while(w.nextNode())nodes.push(w.currentNode);for(const n of nodes){const e=n.parentElement;if(!e||e.closest('#rfVPanel,#rfVHistory,.rf-call-processed,a,button,input,textarea,select,script,style,.receipt,.rf-fixed-call,[contenteditable]'))continue;const t=n.nodeValue;const matches=[...t.matchAll(rx)];if(!matches.length)continue;const cell=e.closest('td');const header=cell?.closest('table')?.querySelectorAll('thead th, tr:first-child th')[cell.cellIndex];const context=(e.parentElement?.textContent||'').slice(0,250);if(!/phone|telephone|mobile|cell|whatsapp/i.test((header?.textContent||'')+' '+context)&&!/^\s*(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}\s*$/.test(t))continue;if(n.nextSibling?.classList?.contains('rf-fixed-call'))continue;let f=document.createDocumentFragment(),pos=0;for(const m of matches){let end=m.index+m[0].length;f.append(document.createTextNode(t.slice(pos,end)));let digits=m[0].replace(/\D/g,'');if(digits.length===10)digits='1'+digits;const a=document.createElement('a');a.className='rf-fixed-call';a.href='https://voice.google.com/u/0/calls?a=nc,'+encodeURIComponent('+'+digits);a.target='_self';a.textContent='☎ Call';a.title='Call '+m[0]+(window.rfMailOwner?' using Twilio':' using Google Voice');a.addEventListener('click',ev=>ev.stopPropagation());f.append(a);pos=end;}f.append(document.createTextNode(t.slice(pos)));const wrap=document.createElement('span');wrap.className='rf-call-processed';wrap.append(f);n.replaceWith(wrap);}}}
 let pending=false;const schedule=()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;decorate()})}};new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});schedule();
 window.rfOneClickUpdate=()=>{if(document.getElementById('rfDirectUpdate'))return;const d=document.createElement('dialog');d.id='rfDirectUpdate';d.style.cssText='border:1px solid #ccd6e0;border-radius:12px;padding:24px;width:min(520px,90vw);color:#142c44';d.innerHTML='<h2>Software Update</h2><p>Select a trusted Remitford HTML update directly from Downloads.</p><input type="file" accept=".html" id="rfDirectFile"><p id="rfDirectStatus" role="status"></p><button class="primary" id="rfDirectInstall">Install update</button> <button class="light" id="rfDirectClose">Close</button>';document.body.append(d);d.addEventListener('close',()=>d.remove());d.querySelector('#rfDirectClose').onclick=()=>d.close();d.querySelector('#rfDirectInstall').onclick=async()=>{const f=d.querySelector('input').files[0],msg=d.querySelector('#rfDirectStatus'),b=d.querySelector('#rfDirectInstall');if(!f||f.size>12000000){msg.textContent='Choose a compatible HTML file under 12 MB.';return}if(!confirm('Close other editing sessions before installing. Continue?'))return;b.disabled=true;try{const content=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(f)});throw Error('Online software updates are managed centrally.');const r={ok:false},x={};if(!r.ok)throw Error(x.error||'Update failed');location.reload()}catch(e){msg.textContent=e.message;b.disabled=false}};d.showModal()};
 })();;
@@ -705,7 +705,7 @@ function voicePicker(number='',preferredStore=''){
  if(preferredStore&&db.stores.some(st=>String(st.id)===String(preferredStore)))sel.value=String(preferredStore);else if(ids.length===1)sel.value=ids[0];else if(db.stores.length===1)sel.value=String(db.stores[0].id);
  const account=document.createElement('select');for(let i=0;i<10;i++)account.add(new Option('Google account '+(i+1),String(i)));
  if(sel.value){sel.parentElement.style.display='none'}const note=document.createElement('p');d.append(note);function load(){const cfg=db.stores.find(s=>String(s.id)===sel.value)?.rfVoice;account.value=String(cfg?.index??0);note.textContent=(number?'Call '+number+'. ':'')+(cfg?.number?'Expected outgoing number: '+cfg.number+'. ':'')+'Verify the outgoing account in Google Voice.'}sel.onchange=()=>{load()};load();
- button(d,number?'Yes, Call':'Open Google Voice',()=>{if(!sel.value)return alert('This phone number belongs to more than one company or has no matching customer. Select the company first.');const url='https://voice.google.com/u/'+account.value+'/calls'+(number?'?a=nc,'+encodeURIComponent('+'+digits):'');const w=window.rfVoiceWindow(url);if(w){w.focus();const matched=db.payments.find(p=>{const vals=[p.phone,p.phone2,p.owner1Phone,p.owner2Phone,p.owner1OtherPhone,p.owner2OtherPhone];return vals.some(v=>norm(v)===norm(digits))&&(String(p.storeId)===String(sel.value))});if(matched)rfCommunicationLog(matched.id,'Call',number,'','Google Voice opened; call completion NOT confirmed');d.close()}else alert('Allow pop-ups for Remitford.')});button(d,'No / Close',()=>d.close());d.showModal();
+ button(d,number?'Yes, Call':'Open Google Voice',()=>{if(!sel.value)return alert('This phone number belongs to more than one company or has no matching customer. Select the company first.');const url='https://voice.google.com/u/'+account.value+'/calls'+(number?'?a=nc,'+encodeURIComponent('+'+digits):'');const w=window.rfVoiceWindow(url);if(w){w.focus();const match=rfVIndex([...accountGroups(db.payments).values()]).resolve({phone:rfVNumber(number)})?.[0];if(match&&String(match.storeId)===String(sel.value))rfCommunicationLog(match.id,'Call window opened',number,'','Call not confirmed');d.close()}else alert('Allow pop-ups for Remitford.')});button(d,'No / Close',()=>d.close());d.showModal();
 }
 window.rfConfirmVoiceCall=voicePicker;
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://voice.google.com/"]');if(!a)return;e.preventDefault();e.stopImmediatePropagation();const n=new URL(a.href).searchParams.get('a')?.split(',')[1];voicePicker(n||'')},true);
@@ -846,7 +846,7 @@ async function rfCopyAndOpenVoice(area,raw,index,note,container,customerId){
  const voiceWindow=window.open('https://voice.google.com/u/'+(Number.isInteger(Number(index))&&Number(index)>=0&&Number(index)<=9?Number(index):0)+'/messages','RemitfordGoogleVoice');
  let copied=false;
  try{copied=!!(await copyPromise)}catch(e){}
- if(customerId)rfCommunicationLog(customerId,'Text',number,message,copied?'Draft copied; sending NOT confirmed':'Draft prepared; copy NOT confirmed; sending NOT confirmed');
+ if(customerId)rfCommunicationLog(customerId,'Text draft',number,message,copied?'Draft copied; sending NOT confirmed':'Draft prepared; copy NOT confirmed; sending NOT confirmed');
  const helper=document.createElement('div');helper.className='rf-voice-helper';helper.style.cssText='padding:12px;margin-top:10px;border:1px solid #c8d8e7;border-radius:8px;background:#f3f7fc';
  const instruction=document.createElement('p');instruction.textContent=(copied?'Message copied. ':'Clipboard blocked. Use Copy message below. ')+(voiceWindow?'Google Voice opened. ':'Allow pop-ups to open Google Voice. ')+'In Google Voice click Send a message, enter the number below, then paste the message and press Send.';
  const phone=document.createElement('input');phone.type='text';phone.readOnly=true;phone.value=number;phone.setAttribute('aria-label','Customer phone number');phone.style.cssText='width:100%;max-width:250px;margin:6px 0';
@@ -1139,12 +1139,12 @@ function rfViewConnections(){
  const rows=db.stores.flatMap(st=>(st.rfConnections||[]).map((c,i)=>({st,c,i})));
 
  if(window.rfGOpen)setTimeout(window.rfGOpen,0);
- return `${window.rfGOpen?'<section class="card" id="rfGPanel">Loading shared billing inbox…</section>':''}
+ return `${window.rfVSection?'<div class="tools"><button class="light" onclick="document.getElementById(&quot;rfVPanel&quot;).scrollIntoView()">Jump to Google Voice ↓</button></div>':''}${window.rfGOpen?'<section class="card" id="rfGPanel">Loading shared billing inbox…</section>':''}
  ${window.rfMailOwner?'<details class="card"><summary>Other provider options</summary><button class="light" onclick="rfOfficeInbox()">Resend inbox settings</button></details>':''}
  <section class="card"><h2>Outgoing email</h2>
  <div class="tools"><button class="primary" onclick="switchPage('email')">Customer email &amp; company settings</button>
  <button class="light" onclick="rfComposeCompany()">New email</button></div></section>
- <section class="card"><h2>Google Voice</h2>
+ <section class="card"><h2>Google Voice</h2>${window.rfVSection?window.rfVSection():""}
  <p>To call or text, open a customer in Accounts and choose Call or Text.</p>
  <div class="tools"><select aria-label="Company for Google Voice" id="rfPhoneStore">${db.stores.map(st=>'<option value="'+esc(st.id)+'">'+esc(st.name)+'</option>').join('')}</select>
  <button class="light" onclick="rfCompanyCommunicationSettings()" ${db.stores.length?'':'disabled'}>Google Voice settings</button></div>
@@ -1824,7 +1824,7 @@ function rfGMatch(item,groups){
   const box=host(),history=document.getElementById('rfGHistory');
   if(!box&&!history)return;
   const groups=[...accountGroups(db.payments).values()];
-  const rows=list.map(item=>({...item,...rfGMatch(item,groups)}));
+  const rows=list.filter(item=>!window.rfVMailList||!rfVNotification(item)).map(item=>({...item,...rfGMatch(item,groups)}));
   if(history){
    const rr=groups.find(g=>g.some(p=>String(p.id)===history.dataset.row));
    const hits=rows.filter(r=>rr&&r.p===rr[0]);
@@ -1909,12 +1909,340 @@ function rfGMatch(item,groups){
   busy=true;
   try{
    do{state=await api('list',{after:list[0]?.seq||0});list=state.items.concat(list)}while(state.items.length===100);
-   if(!host()?.querySelector('details[open]'))renderMail();
+   window.rfVMailList?.(list);if(!host()?.querySelector('details[open]'))renderMail();
   }catch(e){if(host())host().textContent='Gmail unavailable. '+e.message}
   finally{busy=false}
  }
- window.rfGOpen=sync;
+ window.rfGOpen=sync;window.rfGAssigned=(seq,row)=>{const entry=list.find(i=>i.seq===seq);if(entry)entry.assigned=row};
  setInterval(()=>{if((host()||document.getElementById('rfGHistory'))&&!document.hidden)sync()},60000);
+})();
+
+
+// Private Voice history. Source records never change the billing ledger.
+function rfVNumber(v){
+ let s=String(v??'').trim().replace(/^tel:/i,'').replace(/\s*(?:ext\.?|x|#)\s*\d+$/i,'');
+ if(!/^\+?[\d\s().-]+$/.test(s))return '';
+ let d=s.replace(/\D/g,'');
+ if(!s.startsWith('+')){
+  if(d.length===10)d='1'+d;
+  if(!/^1\d{10}$/.test(d))return '';
+ }
+ if(d.startsWith('1')&&d.length!==11)return '';
+ return /^[1-9]\d{7,14}$/.test(d)?'+'+d:'';
+}
+function rfVNumbers(s){
+ const found=new Set();
+ for(const part of String(s||'').split(/[\n,;\/|]/)){
+  const n=rfVNumber(part);
+  if(n)found.add(n);
+  else for(const hit of part.match(/(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}(?!\d)/g)||[]){
+   if(!part.includes('+')&&!/\d{12,}/.test(part)&&rfVNumber(hit))found.add(rfVNumber(hit));
+  }
+ }
+ return [...found];
+}
+function rfVIndex(groups){
+ const lookup=new Map(),byId=new Map();
+ for(const g of groups)for(const p of g){
+  byId.set(String(p.id),g);
+  for(const val of [p.phone,p.phone2,p.owner1Phone,p.owner2Phone,p.owner1OtherPhone,p.owner2OtherPhone,p.owner1WhatsApp,p.owner2WhatsApp,p.whatsapp,p.kvm?.cell,p.kvm?.home]){
+   for(const num of rfVNumbers(val)){
+    if(!lookup.has(num))lookup.set(num,new Set());
+    lookup.get(num).add(g);
+   }
+  }
+ }
+ return {byId,lookup,resolve(e){
+  if(e.assigned)return byId.get(String(e.assigned));
+  const g=lookup.get(e.phone);
+  return g?.size===1?[...g][0]:null;
+ }};
+}
+function rfVNotification(item){
+ const m=item.msg,from=String(m.from||'').trim().toLowerCase(),subject=String(m.subject||''),body=String(m.body||'');
+ const address=from.match(/<([^\s<>]+)>$/)?.[1]||from;
+ const gateway=address.match(/^[0-9]+\.(\d{8,15})\.[^@\s]+@txt\.voice\.google\.com$/);
+ if(!gateway&&!/^(voice-noreply|googlevoice-noreply)@google\.com$/.test(address)&&!/@(?:txt|vm)\.voice\.google\.com$/.test(address))return null;
+ const kind=gateway||/text message|sms/i.test(subject)?'Text received':/missed call/i.test(subject)?'Missed call':/voicemail/i.test(subject)?'Voicemail':null;
+ if(!kind)return null;
+ const fromSubject=rfVNumbers(subject.replace(/^.*?\bfrom\s+/i,''));
+ const sender=gateway?rfVNumber('+'+gateway[1]):'';
+ const phone=fromSubject.length>1||sender&&fromSubject.length&&sender!==fromSubject[0]?'':sender||fromSubject[0]||'';
+ return {eid:'gmail:'+m.id,seq:item.seq,assigned:item.assigned,at_ms:Number(m.time),phone,kind,detail:body||subject,source:'Gmail notice',thread:m.thread};
+}
+async function rfVExport(html,filename,own){
+ const template=document.createElement('template');
+ template.innerHTML=html;
+ const doc=template.content,root=filename.split('/').pop(),out=[];
+ const date=el=>Date.parse(el?.getAttribute('title')||el?.getAttribute('datetime')||'');
+ const tel=el=>rfVNumber(el?.getAttribute('href')||el?.textContent);
+ const messages=[...doc.querySelectorAll('.message')];
+ const counts=new Map();
+ async function put(at_ms,phone,kind,detail){
+  if(!Number.isFinite(at_ms)||at_ms<946684800000||at_ms>Date.now()+86400000)return;
+  const seed=JSON.stringify([at_ms,phone||root,kind,detail]);
+  const count=counts.get(seed)||0;counts.set(seed,count+1);
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(seed+'#'+count));
+  const eid='export:'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+  out.push({eid,at_ms,phone,kind,detail:detail.slice(0,5000),source:'Google export'});
+ }
+ if(messages.length){
+  const rows=messages.map(x=>{
+   const n=tel(x.querySelector('.sender .tel,.sender a[href^="tel:"],a.tel'));
+   const me=x.querySelector('.sender .fn,.fn')?.textContent.trim()==='Me'||!!(n&&n===own);
+   const body=x.querySelector('q,.message-text,.content')?.textContent.trim()||'';
+   return {n,me,time:date(x.querySelector('.dt,.published,time')),body:body||(x.querySelector('img,video,audio')?'[Attachment in export]':'')};
+  });
+  const peers=[...new Set(rows.filter(r=>!r.me&&r.n).map(r=>r.n))];
+  const fileNumber=rfVNumber(root.split(/\s+-\s+Text\s+-/i)[0]);
+  const to=peers.length===1?peers[0]:!peers.length&&fileNumber!==own?fileNumber:'';
+  for(const r of rows)if(r.body)await put(r.time,r.me?to:r.n,r.me?'Text sent':r.n?'Text received':'Text direction unknown',r.body);
+ }else{
+  const name=root+' '+(doc.querySelector('title')?.textContent||'');
+  const kind=/\b(?:missed|unanswered)\b/i.test(name)?'Missed call':/\bvoicemail\b/i.test(name)?'Voicemail':/\b(?:placed|outgoing|dialed)\b/i.test(name)?'Outgoing call':/\b(?:received|incoming)\b/i.test(name)?'Incoming call':'';
+  if(kind){
+   const nums=[...new Set([...doc.querySelectorAll('a.tel,a[href^="tel:"]')].map(tel).filter(n=>n&&n!==own))];
+   const phone=nums.length===1?nums[0]:'';
+   const info=[doc.querySelector('.duration')?.textContent,doc.querySelector('.transcript,.transcription')?.textContent].filter(Boolean).join(' · ');
+   await put(date(doc.querySelector('.published,.dt,time')),phone,kind,info);
+  }
+ }
+ return out;
+}
+// Extract only Voice HTML from the selected ZIP, never opening links or media.
+async function* rfVFiles(files){
+ const utf=new TextDecoder();let total=0;
+ for(const file of files){
+  if(/\.html?$/i.test(file.name)){
+   if(file.size>12000000||(total+=file.size)>100000000)throw Error('Choose a smaller batch of HTML files.');
+   yield [await file.text(),file.name];continue;
+  }
+  if(!/\.zip$/i.test(file.name))continue;
+  const bad=()=>{throw Error('Use an ordinary Takeout ZIP or select the extracted Voice HTML files.')};
+  const tail=new DataView(await file.slice(Math.max(0,file.size-65557)).arrayBuffer());
+  let i=tail.byteLength-22;
+  for(;i>=0&&tail.getUint32(i,true)!==0x06054b50;i--){}
+  if(i<0)bad();
+  const base=tail.getUint32(i+16,true),len=tail.getUint32(i+12,true);
+  if(len>16000000||base+len>file.size)bad();
+  const cd=new DataView(await file.slice(base,base+len).arrayBuffer());
+  for(let j=0;j<len;){
+   if(cd.getUint32(j,true)!==0x02014b50)bad();
+   const h=k=>cd.getUint16(j+k,true),d=k=>cd.getUint32(j+k,true);
+   const name=utf.decode(new Uint8Array(cd.buffer,j+46,h(28)));
+   const method=h(10),size=d(24),offset=d(42),packed=d(20),encrypted=h(8)&1;
+   j+=46+h(28)+h(30)+h(32);
+   if(!/(?:^|\/)(?:Voice|Google Voice|Calls)\//i.test(name)||!(/\.html?$/i.test(name)))continue;
+   if(encrypted||![0,8].includes(method)||size>12000000||(total+=size)>100000000)bad();
+   const local=new DataView(await file.slice(offset,offset+30).arrayBuffer());
+   if(local.getUint32(0,true)!==0x04034b50)bad();
+   const at=offset+30+local.getUint16(26,true)+local.getUint16(28,true);
+   if(at+packed>base)bad();
+   let stream=file.slice(at,at+packed).stream();
+   if(method===8)stream=stream.pipeThrough(new DecompressionStream('deflate-raw'));
+   const bytes=new Uint8Array(size);let pos=0;
+   for await(const chunk of stream){if(pos+chunk.length>size)bad();bytes.set(chunk,pos);pos+=chunk.length}
+   if(pos!==size)bad();
+   yield [utf.decode(bytes),name];
+  }
+ }
+}
+
+(function(){
+ if(!window.rfMailOwner||window.rfReadOnly||!window.rfVApi)return;
+ const api=window.rfVApi;
+ const el=id=>document.getElementById('rfV'+id);
+ const emit=(name,obj)=>window.dispatchEvent(new CustomEvent('rf-voice-'+name,{detail:JSON.stringify(obj)}));
+ let events=[],mail=[],paired={},filter=false,page=0,busy,used=0,lastError='';
+ const control=(act,index)=>emit('control',{act,index});
+ const nameOf=g=>[db.stores.find(s=>s.id===g[0].storeId)?.name,g[0].customer,g[0].account].filter(Boolean).join(' · ');
+ function feedback(message){
+  lastError=message;
+  if(el('Feedback'))el('Feedback').textContent=message;
+ }
+ function status(){
+  if(!el('Panel'))return;
+  el('Status').textContent=(paired.active?'Live log on · account '+(Number(paired.index)+1):paired.installed?'Live log off':'Add-on not detected')+' · '+Math.floor(used/240000)+'% of 24 MB used';
+  el('Start').textContent=paired.active?'Stop live log':'Start live log';
+  el('Index').disabled=!!paired.active;
+  if(paired.active)el('Index').value=paired.index;
+  el('Get').hidden=!!paired.installed;
+ }
+ window.addEventListener('rf-voice-status',e=>{paired=JSON.parse(e.detail)||{};status()});
+ function allRows(){
+  const groups=[...accountGroups(db.payments).values()],idx=rfVIndex(groups);
+  const rows=events.concat(mail).map(e=>({...e,g:idx.resolve(e)})).sort((a,b)=>b.at_ms-a.at_ms);
+  // Keep source records intact. Pair a matching web submission with one exported text only.
+  const exported=new Map(),key=r=>JSON.stringify([r.phone,r.detail.trim().replace(/\s+/g,' ')]);
+  for(const r of rows)if(r.phone&&r.kind==='Text sent'&&r.source==='Google export'){
+   const k=key(r);if(!exported.has(k))exported.set(k,[]);exported.get(k).push(r);
+  }
+  const result=rows.filter(r=>{
+   if(r.kind!=='Text submitted'||!r.phone)return true;
+   const matches=exported.get(key(r))?.filter(x=>!x.seen&&x.g===r.g&&Math.abs(x.at_ms-r.at_ms)<30000);
+   if(matches?.length!==1)return true;
+   matches[0].seen=true;return false;
+  });
+  return {rows:result,idx,groups};
+ }
+ function entry(r,full){
+  const d=document.createElement('details');d.style.cssText='padding:11px 0;border-bottom:1px solid #e3ebf2;overflow-wrap:anywhere';
+  const label=full?(r.g?nameOf(r.g):'Needs review')+' · ':'';
+  d.innerHTML='<summary style="cursor:pointer">'+esc(label+r.kind+' · '+(r.phone||'Unknown number')+' · '+new Date(r.at_ms).toLocaleString())+'</summary>'+
+   '<small>'+esc(r.source)+(r.kind==='Text submitted'?' · Delivery unverified':'')+'</small>'+
+   '<div dir="auto" style="margin:9px 0;white-space:pre-wrap;overflow-wrap:anywhere">'+esc(r.detail)+'</div>';
+  if(r.source==='Gmail notice'&&/^[a-f0-9]{6,40}$/.test(r.thread)){
+   const a=document.createElement('a');a.href='https://mail.google.com/mail/u/0/#all/'+r.thread;a.textContent='Gmail original';a.target='_blank';a.rel='noopener noreferrer';d.append(a,' ');
+  }
+  if(full){
+   const b=document.createElement('button');b.className='light mini';b.textContent=r.g?'Change match':'Assign customer';d.append(b);
+   b.onclick=()=>{
+    b.remove();
+    const form=document.createElement('div');form.className='tools';
+    form.innerHTML='<input type="search" placeholder="Find customer" aria-label="Find customer"><select aria-label="Assign to customer" style="max-width:100%"></select><button class="primary">Save match</button>';
+    d.append(form);
+    const [search,pick,save]=form.children;
+    const groups=[...accountGroups(db.payments).values()],candidates=rfVIndex(groups).lookup.get(r.phone);
+    const labels=groups.map(g=>({g,name:nameOf(g)})).sort((a,b)=>Number(!!candidates?.has(b.g))-Number(!!candidates?.has(a.g)));
+    search.oninput=()=>{
+     pick.replaceChildren(new Option('Choose customer',''));
+     for(const {g,name} of labels)if(name.toLowerCase().includes(search.value.toLowerCase()))pick.add(new Option((candidates?.has(g)?'Same number · ':'')+name,g[0].id));
+    };
+    search.oninput();search.focus();
+    save.onclick=async()=>{
+     if(!pick.value)return;
+     save.disabled=true;
+     try{
+      const notice=r.source==='Gmail notice';
+      await (notice?window.rfGApi:api)('assign',{seq:r.seq,row:pick.value});
+      (notice?mail:events).find(x=>x.eid===r.eid).assigned=pick.value;
+      if(notice)window.rfGAssigned?.(r.seq,pick.value);
+      paint(true);
+     }catch(e){feedback(e.message);save.disabled=false}
+    };
+   };
+  }
+  return d;
+ }
+ function paint(force=false){
+  const panel=el('Panel'),history=el('History');
+  if(!panel&&!history)return;
+  const {rows,idx}=allRows();
+  if(history){
+   const g=idx.byId.get(history.dataset.row),hits=rows.filter(r=>g&&g===r.g);
+   const title=history.querySelector('summary');
+   title.textContent='Google Voice · '+hits.length+(hits.length?' · '+hits[0].kind+' · '+new Date(hits[0].at_ms).toLocaleDateString():'');
+   const list=history.querySelector('div');
+   if(force||!list.querySelector('details[open]')){
+    list.replaceChildren();
+    if(!hits.length)list.textContent=lastError||'No matched activity. Choose Client Connections to connect Voice or review unmatched numbers.';
+    let count=0;
+    const more=document.createElement('button');more.textContent='Show more';more.className='light';
+    more.onclick=()=>{more.remove();for(const r of hits.slice(count,count+25))list.append(entry(r,false));count+=25;if(count<hits.length)list.append(more)};
+    more.onclick();
+   }
+  }
+  if(!panel)return;
+  status();feedback(lastError);
+  el('All').textContent='All activity ('+rows.length+')';
+  el('Review').textContent='Needs review ('+rows.filter(r=>!r.g).length+')';
+  el('Review').disabled=filter;el('All').disabled=!filter;
+  const list=el('List');
+  if(!force&&list.querySelector('details[open]'))return;
+  const q=el('Search').value.trim().toLowerCase(),digits=q.replace(/\D/g,'');
+  const shown=rows.filter(r=>(!filter||!r.g)&&(!q||r.kind.toLowerCase().includes(q)||(r.g&&nameOf(r.g).toLowerCase().includes(q))||(digits&&r.phone.includes(digits))));
+  if(page*20>=shown.length)page=0;
+  list.replaceChildren();
+  if(!shown.length)list.textContent=filter?'No items need review.':'No matching calls or texts.';
+  for(const r of shown.slice(page*20,page*20+20))list.append(entry(r,true));
+  for(const [label,n] of [['Previous',-1],['Next',1]])if(page+n>=0&&(page+n)*20<shown.length){
+   const b=document.createElement('button');b.className='light';b.textContent=label;b.onclick=()=>{page+=n;paint(true)};list.append(b);
+  }
+ }
+ async function sync(){
+  if(busy){await busy;return sync()}
+  busy=(async()=>{
+   let result;
+   do{
+    result=await api('list',{after:events.at(-1)?.seq||0});
+    used=result.used;events.push(...result.items);
+   }while(result.items.length===250);
+   paint();
+  })();
+  try{await busy}catch(e){feedback('Voice history unavailable. '+e.message)}finally{busy=null}
+ }
+ async function importHistory(){
+  const files=[...el('Upload').files],progress=el('Progress'),upload=el('Upload');
+  const own=rfVNumber(el('Own').value);
+  if(el('Own').value&&!own){progress.textContent='Enter a valid Voice number or leave it blank.';return}
+  let skipped=0,added=0,total=0;
+  upload.disabled=true;
+  try{
+   const incoming=[];
+   progress.textContent='Reading history locally…';
+   for await(const [html,name] of rfVFiles(files)){
+    const rows=await rfVExport(html,name,own);
+    if(!rows.length)skipped++;
+    for(const r of rows)incoming.push(r);
+    if(incoming.length>50000)throw Error('Choose a smaller group of files.');
+   }
+   const seen=new Set(events.map(e=>e.eid)),fresh=incoming.filter(e=>!seen.has(e.eid)&&seen.add(e.eid));
+   if(!fresh.length){progress.textContent=incoming.length?'These records are already here.':'No supported Voice records found. Choose the Voice ZIP or extracted HTML files.';return}
+   const idx=rfVIndex([...accountGroups(db.payments).values()]);
+   const matches=fresh.filter(r=>idx.resolve(r)).length;
+   if(!confirm('Save '+fresh.length+' new calls and texts in your private Remitford history? '+matches+' match a customer. '+(fresh.length-matches)+' need review. Only import your business history.')){progress.textContent='Import cancelled.';return}
+   for(let i=0;i<fresh.length;i+=50){
+    const chunk=fresh.slice(i,i+50);
+    const r=await api('append',{events:chunk});added+=r.added;total+=chunk.length;
+    progress.textContent='Checked '+total+' of '+fresh.length+'…';
+   }
+   progress.textContent='Added '+added+' records. '+skipped+' files had no supported activity.';
+  }catch(e){progress.textContent='Added '+added+' records. '+e.message}
+  finally{upload.value='';upload.disabled=false;sync()}
+ }
+ window.rfVMailList=items=>{mail=items.map(rfVNotification).filter(Boolean);paint()};
+ window.rfVOpen=()=>{
+  const p=el('Panel');
+  if(p&&!p.dataset.ready){
+   p.dataset.ready='1';
+   for(let i=0;i<10;i++)el('Index').add(new Option('Google account '+(i+1)+' (/u/'+i+'/)',String(i)));
+   const store=db.stores.find(s=>String(s.id)===document.getElementById('rfPhoneStore')?.value);
+   el('Index').value=String(store?.rfVoice?.index||0);
+   el('Own').value=store?.rfVoice?.number||'';
+   el('Start').onclick=()=>{
+    if(paired.active)return control('stop');
+    if(!paired.installed){el('Setup').open=true;feedback('Download and load the Chrome add-on first, then refresh both tabs.');return}
+    if(confirm('Log calls and submitted message text from all Google Voice tabs in this account slot to your owner history while this Remitford tab stays open? Use only your business account.')){
+     feedback('');control('start',el('Index').value);
+    }
+   };
+   el('Mail').onclick=()=>document.getElementById('rfGPanel')?.scrollIntoView({behavior:'smooth'});
+   el('Settings').onclick=()=>window.open('https://voice.google.com/u/'+el('Index').value+'/settings','_blank','noopener');
+   el('Upload').onchange=importHistory;
+   el('Refresh').onclick=()=>{feedback('');control('status');sync();window.rfGOpen?.()};
+   el('All').onclick=()=>{filter=false;page=0;paint(true)};
+   el('Review').onclick=()=>{filter=true;page=0;paint(true)};
+   el('Search').oninput=()=>{page=0;paint(true)};
+   control('status');
+  }
+  sync();
+ };
+ window.rfVSection=()=>{setTimeout(window.rfVOpen,0);return "<div id=\"rfVPanel\" style=\"margin-top:16px;border-top:1px solid #dfebf6;padding-top:16px\">\n<div class=\"tools\"><strong>Calls &amp; texts</strong> <span id=\"rfVStatus\" role=\"status\">Checking connection…</span></div>\n<div class=\"tools\"><a id=\"rfVGet\" class=\"light\" download=\"Remitford-Voice.zip\" href=\"data:application/zip;base64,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\">Download Chrome add-on</a>\n<select id=\"rfVIndex\" aria-label=\"Voice account in this browser\" style=\"width:auto\"></select>\n<button class=\"primary\" id=\"rfVStart\">Start live log</button>\n<button class=\"light\" id=\"rfVRefresh\">Refresh</button></div>\n<details id=\"rfVSetup\"><summary>Setup and privacy</summary>\n<ol><li>Download and extract the add-on. Open <b>chrome://extensions</b> in Chrome, enable Developer mode and choose <b>Load unpacked</b>. Select the folder with manifest.json. Refresh both tabs.</li>\n<li>Choose your work account and press <b>Start live log</b>. Keep this Remitford tab open. Only use the selected Voice account slot for work. Stop the log before switching Google accounts.</li>\n<li>The add-on logs manual text submissions and visible active calls. Submission does not prove delivery. Unrecognized screens, brief calls and activity on other devices can be missed. No audio is captured.</li></ol>\n<p>For incoming texts, missed calls and voicemail, enable email notifications in Google Voice settings. Connect the same Gmail inbox under Email. Use a dedicated office inbox because Gmail import copies new inbox mail. Voice notices appear here.</p>\n<button class=\"light\" id=\"rfVSettings\">Voice settings</button> <button class=\"light\" id=\"rfVMail\">Email setup</button></details>\n<details style=\"margin:12px 0\"><summary>Import history from Google Voice</summary>\n<p>In <a href=\"https://takeout.google.com/settings/takeout/custom/voice\" target=\"_blank\" rel=\"noopener noreferrer\">Google Takeout</a>, export only Voice. Select the ZIP or the extracted call and text HTML files. Times, numbers and message text are read here. Only confirmed activity imports go to your owner inbox. No audio or pictures.</p>\n<label>Your Voice number <input type=\"tel\" id=\"rfVOwn\" placeholder=\"Optional, helps identify your texts\"></label>\n<input id=\"rfVUpload\" type=\"file\" multiple accept=\".html,.htm,.zip\"><div id=\"rfVProgress\" role=\"status\"></div></details>\n<div class=\"tools\"><button class=\"light\" id=\"rfVAll\">All activity</button><button class=\"light\" id=\"rfVReview\">Needs review</button>\n<input type=\"search\" id=\"rfVSearch\" placeholder=\"Customer, company or phone\" aria-label=\"Find voice activity\" style=\"max-width:260px\"></div>\n<p role=\"status\" id=\"rfVFeedback\" style=\"color:#8b3c0d\"></p><div id=\"rfVList\"></div></div>"};
+ window.rfVHistory=p=>{setTimeout(window.rfVOpen,0);return '<details id="rfVHistory" style="padding:12px 18px" data-row="'+esc(p.id)+'"><summary>Google Voice</summary><div></div></details>'};
+ window.addEventListener('rf-voice-event',async e=>{
+  const r=JSON.parse(e.detail);
+  if(!r||!/^web:[a-f0-9-]{36}$/.test(r.eid)||!['Outgoing call','Incoming call','Call in progress','Text submitted'].includes(r.kind)||Math.abs(Date.now()-r.at_ms)>120000||document.body.classList.contains('rf-cloud-locked'))return;
+  const data={eid:r.eid,kind:r.kind,phone:rfVNumber(r.phone),at_ms:r.at_ms,detail:String(r.detail||'').slice(0,5000),source:'Chrome'};
+  try{
+   await api('append',{events:[data]});
+   emit('saved',{eid:r.eid,ok:true});sync();
+  }catch(err){
+   emit('saved',{eid:r.eid,ok:false});feedback('Could not save Voice activity. '+err.message);
+   alert('Remitford could not save this Voice event. '+err.message);
+  }
+ });
+ document.body.setAttribute('data-rf-owner-voice','');
+ setInterval(()=>{if(!document.hidden&&(el('Panel')||el('History'))){control('status');sync()}},60000);
 })();
 
 rfInstallSimpleWorkspace();
