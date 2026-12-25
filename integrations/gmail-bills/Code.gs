@@ -44,9 +44,13 @@ function remitfordImportBills(){
    const customerFromFirstLine=firstLine.match(/^([A-Za-z][A-Za-z .'-]{2,65}?)\s+(?=(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})/)?.[1]?.trim()||null;
    const inferredCustomer=customer||(plainItemInvoice?customerFromFirstLine:null);
    const inferredCompany=company||(plainItemInvoice?subject.trim():null);
+   const contactLine=lines.find(x=>inferredCustomer&&x.toLowerCase().includes(inferredCustomer.toLowerCase()))||"";
+   const phoneMatches=[...contactLine.matchAll(/(?:\\+?1[\\s.-]?)?\\(?([2-9]\\d{2})\\)?[\\s.-]?([2-9]\\d{2})[\\s.-]?(\\d{4})/g)].map(m=>m[1]+m[2]+m[3]);
+   const contactEmail=(contactLine.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i)||[])[0]||null;
+
    const looksLikeBill=Boolean(plainItemInvoice || invoice || (customer && amountText) || documentAttachments.length || (invoiceTerms.test(content) && financialFields.test(content) && !obviousMarketing));
    if(looksLikeBill)candidates++;
-   const payload={classification:looksLikeBill?"invoice_candidate":(obviousMarketing?"advertisement":"other"),gmail_message_id:m.getId(),inbox_address:account,sender_address:m.getFrom(),subject,received_at:m.getDate().toISOString(),company_name:inferredCompany,customer_name:inferredCustomer,invoice_number:invoice,invoice_amount:amountText?Number(amountText.replace(/,/g,"")):(plainItemInvoice?itemTotal:null),email_body:body,line_items:itemLines.slice(0,200).map(m=>({description:m[1].trim(),quantity:1,unit_price:Number(m[2].replace(/,/g,"")),amount:Number(m[2].replace(/,/g,""))})),attachment_metadata:attachments.map(a=>({name:a.getName(),mimeType:a.getContentType()}))};
+   const payload={classification:looksLikeBill?"invoice_candidate":(obviousMarketing?"advertisement":"other"),gmail_message_id:m.getId(),inbox_address:account,sender_address:m.getFrom(),subject,received_at:m.getDate().toISOString(),company_name:inferredCompany,customer_name:inferredCustomer,customer_phone:phoneMatches[0]||null,customer_phone2:phoneMatches[1]||null,customer_email:contactEmail,invoice_number:invoice,invoice_amount:amountText?Number(amountText.replace(/,/g,"")):(plainItemInvoice?itemTotal:null),email_body:body,line_items:itemLines.slice(0,200).map(m=>({description:m[1].trim(),quantity:1,unit_price:Number(m[2].replace(/,/g,"")),amount:Number(m[2].replace(/,/g,""))})),attachment_metadata:attachments.map(a=>({name:a.getName(),mimeType:a.getContentType()}))};
    const response=UrlFetchApp.fetch(REMITFORD_INTAKE_URL,{method:"post",contentType:"application/json",headers:{"x-remitford-import-token":token},payload:JSON.stringify(payload),muteHttpExceptions:true});
    if(response.getResponseCode()>=300)throw Error("Bill import failed: HTTP "+response.getResponseCode()+"; subject: "+subject);
    let result={};try{result=JSON.parse(response.getContentText());}catch(e){}
