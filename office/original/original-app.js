@@ -20,9 +20,9 @@ function setHeader(title,sub,actions=''){document.getElementById('pageTitle').te
 function navRender(){
  const nav=document.getElementById('nav');
  if(window.rfReadOnly){nav.innerHTML='';return}
- const main=[['dashboard','⌂ Home'],['stores','▤ Accounts'],['calls','◷ Follow-ups'],['payments','＄ Payments']];
- const more=[['checks','✓ Checks & Payouts'],['connections','⇄ Client Connections'],['settings','⚙ Backup & Import']];
- const item=([p,l])=>'<button class="'+(page===p?'active':'')+'" onclick="switchPage(\''+p+'\')">'+l+'</button>';
+const main=[['dashboard','⌂ Home'],['stores','▤ Accounts'],['calls','◷ Follow-ups'],['payments','＄ Payments'],['connections','⇄ Client Connections']];
+const more=[['checks','✓ Checks & Payouts'],['settings','⚙ Backup & Import']];
+ const item=([p,l])=>'<button class="'+(page===p||(p==='connections'&&page==='email')?'active':'')+'" onclick="switchPage(\''+p+'\')">'+l+'</button>';
  nav.innerHTML='<div class="rf-nav-label">WORKSPACE</div>'+main.map(item).join('')+'<div class="rf-nav-label">MORE TOOLS</div><details class="rf-nav-more" '+(more.some(x=>x[0]===page)||page==='manageusers'?'open':'')+'><summary>More tools</summary>'+more.map(item).join('')+'<button onclick="switchPage(\'manageusers\')">Manage Users</button><button onclick="rfOneClickUpdate()">Software Update</button></details>';
 }
 function render(){if(window.rfReadOnly){rfRenderWorkerWorkspace();return}navRender();let html='';if(page==='dashboard')html=rfQuickHome()+rfSimpleHome();if(page==='stores')html=viewStores();if(page==='payments')html=viewPayments();if(page==='checks')html=viewChecks();if(page==='calls')html=viewCalls();if(page==='documents')html=viewDocs();if(page==='settings')html=viewSettings();if(page==='updates')html=viewUpdates();if(page==='connections')html=rfViewConnections();document.getElementById('app').innerHTML=html;document.querySelectorAll('[data-rf-today]').forEach(btn=>btn.onclick=()=>{const p=db.payments.find(x=>x.id===btn.dataset.rfToday);if(p){switchPage('stores',p.storeId);openCustomer(p.id)}});if(window.rfReadOnly)rfApplyViewerMode()}
@@ -411,7 +411,7 @@ document.addEventListener('click',e=>{let b=e.target.closest('[data-auto-action]
 
 (function(){
 const previous=render;
-const canonical=[['dashboard','Dashboard'],['autonomous','Daily Collections'],['stores','Clients & Customers'],['payments','Payments'],['checks','Finance & Payouts'],['infinity','Cases & Takeover'],['communication','Communications'],['ownercenter','Business Management'],['settings','Backup & Settings']];
+const canonical=[['dashboard','Dashboard'],['autonomous','Daily Collections'],['stores','Clients & Customers'],['payments','Payments'],['checks','Finance & Payouts'],['infinity','Cases & Takeover'],['ownercenter','Business Management'],['settings','Backup & Settings']];
 menu.splice(0,menu.length,...canonical);
 const app=()=>document.getElementById('app');
 const section=(title,html)=>`<details class="card clean-fold"><summary>${title}</summary><div class="clean-content">${html}</div></details>`;
@@ -716,7 +716,7 @@ function button(d,label,fn){let b=document.createElement('button');b.className='
 const mailConnections=new Map();
 window.rfCompanyEmailSettings=()=>{let d=dialog('Company phone & email settings'),sel=control(d,'Company','select');for(let s of db.stores)sel.add(new Option(s.name,s.id));let vi=control(d,'Google Voice account','select');for(let i=0;i<10;i++)vi.add(new Option('Google account '+(i+1),String(i)));let vn=control(d,'Google Voice number (optional)');vn.type='tel';button(d,'Save phone settings',()=>{let st=store(sel.value);if(!st)return;let old=st.rfVoice;st.rfVoice={index:Number(vi.value),number:vn.value.trim()};if(!save()){st.rfVoice=old;return}alert('Phone settings saved. Verify the account in Google Voice.');});let addr=control(d,'Outgoing email address');addr.type='email';let provider=control(d,'Email provider','select');for(let v of ['Gmail / Google Workspace','Microsoft Outlook / Microsoft 365','Other / custom SMTP'])provider.add(new Option(v,v));let host=control(d,'SMTP server'),port=control(d,'SMTP port','select');port.add(new Option('587 — STARTTLS','587'));port.add(new Option('465 — TLS','465'));let user=control(d,'SMTP username'),pw=control(d,'App password');pw.type='password';pw.autocomplete='off';let note=document.createElement('p');note.textContent='Connection is remembered in this open Remitford page only. Passwords are not saved to records.';d.append(note);function defaults(){host.value=provider.value.startsWith('Gmail')?'smtp.gmail.com':provider.value.startsWith('Microsoft')?'smtp.office365.com':'';user.value=addr.value}function load(){let s=store(sel.value),c=mailConnections.get(sel.value);vi.value=String(s?.rfVoice?.index??0);vn.value=s?.rfVoice?.number||'';addr.value=s?.rfEmail?.address||s?.email||'';provider.value=s?.rfEmail?.provider||'Gmail / Google Workspace';defaults();if(c){host.value=c.host;port.value=c.port;user.value=c.username}pw.value=''}sel.onchange=load;provider.onchange=defaults;addr.onchange=()=>{user.value=addr.value};load();button(d,'Save connection',()=>{let s=store(sel.value);if(!s||!valid(addr.value.trim())||!host.value.trim()||!user.value.trim()||!pw.value)return alert('Complete the authorized email connection.');let old=s.rfEmail;s.rfEmail={address:addr.value.trim(),provider:provider.value};if(!save()){s.rfEmail=old;return}mailConnections.set(sel.value,{address:s.rfEmail.address,host:host.value.trim(),port:port.value,username:user.value.trim(),password:pw.value});pw.value='';d.close();render();alert('Connection settings saved for this open page. Actual delivery is checked when sending.')});button(d,'Close',()=>d.close());d.showModal()};
 window.rfComposeCompany=(sid,to='',subject='',body='')=>{let d=dialog('Send email'),sel=control(d,'Sending company','select');for(let s of db.stores)sel.add(new Option(s.name,s.id));if(sid!=null)sel.value=String(sid);else if(db.stores.length!==1)sel.selectedIndex=-1;let from=control(d,'From');from.readOnly=true;let recipient=control(d,'To');recipient.type='email';recipient.value=to||'';let sub=control(d,'Subject');sub.value=subject;let msg=control(d,'Message','textarea');msg.rows=8;msg.value=body;function load(){from.value=store(sel.value)?.rfEmail?.address||'Not configured'}sel.onchange=load;load();let note=document.createElement('p');d.append(note);let send=button(d,'Send email',async()=>{let cfg=store(sel.value)?.rfEmail,c=mailConnections.get(sel.value);if(!cfg||!c||c.address!==cfg.address){note.textContent='Set up this company connection in Company Email first.';return}if(!valid(recipient.value.trim()))return alert('Enter a valid recipient.');send.disabled=true;try{throw Error('Direct email delivery is not configured for the online server.');let r={ok:false},x={};if(!r.ok)throw Error(x.error||'Send failed');alert('Accepted by mail server from '+x.sender);d.close()}catch(e){note.textContent=e.message;send.disabled=false}});button(d,'Close',()=>d.close());d.showModal()};
-const oldNav=navRender;navRender=function(){oldNav();let n=document.getElementById('nav');if(!n)return;let b=document.createElement('button');b.textContent='Phone & Email Settings';b.onclick=rfCompanyEmailSettings;n.append(b);let v=document.createElement('button');v.textContent=window.rfMailOwner?'Phone':'Google Voice';v.onclick=()=>voicePicker();window.rfOpenVoiceSettings=v.onclick;n.append(v)};
+
 let queued=false;function decorate(){queued=false;for(let root of document.querySelectorAll('#app,.modalbg.show,.rf-account-dialog')){let w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);for(let n of nodes){let p=n.parentElement;if(!p||p.closest('a,button,input,textarea,select,script,style,.receipt,.rf-mail-mark'))continue;let t=n.nodeValue,rx=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,matches=[...t.matchAll(rx)];if(!matches.length)continue;let wrap=document.createElement('span');wrap.className='rf-mail-mark';let pos=0;for(let m of matches){let end=m.index+m[0].length;wrap.append(document.createTextNode(t.slice(pos,end)));let b=document.createElement('button');b.type='button';b.className='rf-email-link';b.textContent='Email';b.onclick=e=>{e.stopPropagation();let candidates=[...new Set(db.payments.filter(x=>[x.email,x.owner1Email,x.owner2Email].some(v=>String(v||'').toLowerCase()===m[0].toLowerCase())).map(x=>String(x.storeId)))];rfEmailForAddress(m[0],candidates.length===1?candidates[0]:null)};wrap.append(b);pos=end}wrap.append(document.createTextNode(t.slice(pos)));n.replaceWith(wrap)}}}function schedule(){if(!queued){queued=true;requestAnimationFrame(decorate)}}new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});navRender();schedule();
 })();
 ;
@@ -729,9 +729,9 @@ let queued=false;function decorate(){queued=false;for(let root of document.query
  function action(root,label,fn){const b=document.createElement('button');b.type='button';b.className='light';b.textContent=label;b.onclick=fn;root.append(b);}
  render=function(){previousRender();if(page!=='settings')return;const app=document.getElementById('app');if(!app)return;
  document.getElementById('pageTitle').textContent='Settings';document.getElementById('subtitle').textContent='Manage all Remitford settings in one place.';document.getElementById('topactions').replaceChildren();
- const original=[...app.children];const phone=fold('Phone & Email Settings');action(phone,'Configure company phone & email',()=>rfCompanyEmailSettings());action(phone,'Open Google Voice',()=>window.rfOpenVoiceSettings());
+
  const users=fold('Users & Permissions');const root=document.createElement('div');users.append(root);let mounted=false;users.addEventListener('toggle',()=>{if(users.open&&!mounted){mounted=true;try{rfMountUsers(root)}catch(e){root.textContent=e.message;mounted=false;}}});
- app.prepend(phone,users);
+ app.prepend(users);
  for(const el of original){if(el.tagName==='DETAILS'){el.open=false;continue;}if(el.classList.contains('grid2')){for(const child of [...el.children]){const d=fold(child.querySelector('h2')?.textContent||'Backup & Import');el.before(d);d.append(child);}el.remove();}else{const d=fold(el.querySelector('h2')?.textContent||'Additional settings');el.before(d);d.append(el);}}
  navRender();};
  render();
@@ -1135,13 +1135,20 @@ function rfStoreEmailSettings(sid){
  const close=document.createElement('button');close.className='light';close.textContent='Cancel';close.onclick=()=>bg.remove();panel.append(saveBtn,close);bg.append(panel);document.body.append(bg);
 }
 function rfViewConnections(){
- setHeader('Connections','Manage email, calls, payments and external systems in one place.','');
+ setHeader('Client Connections','Manage email, Google Voice, billing and client portals.','');
  const rows=db.stores.flatMap(st=>(st.rfConnections||[]).map((c,i)=>({st,c,i})));
- const emailRows=db.stores.map(st=>'<tr><td><b>'+esc(st.name)+'</b></td><td>'+esc(st.rfEmailAddress||'No mailbox selected')+'</td><td>'+esc(st.rfEmailProvider||'Not selected')+'</td><td><span class="muted">Not connected · No automatic email reading</span></td><td><button class="primary mini" onclick="rfStoreEmailSettings(\''+esc(st.id)+'\')">Configure email</button></td></tr>').join('');
- return '<div class="card"><h2>✉ Email Accounts</h2><p>Set up Gmail, Google Workspace, Microsoft 365 or IONOS for each store. Email preferences are stored here; a secure provider authorization is required before Remitford can read or send mail automatically.</p><div class="tablewrap"><table><thead><tr><th>Company</th><th>Email address</th><th>Provider</th><th>Connection status</th><th>Manage</th></tr></thead><tbody>'+emailRows+'</tbody></table></div><div class="tools"><button class="primary" onclick="rfBulkImportAccounts()">Import customer CSV & charges</button> <button class="light" onclick="rfImportEmailInvoice()">Import invoice from email text</button></div></div>'+
- '<div class="card"><h2>☎ Calls & Text Messages</h2><p>Google Voice and company calling/text preferences.</p><button class="light" onclick="rfCompanyCommunicationSettings()">Manage company phone settings</button></div>'+
+
+ return `<section class="card"><h2>Email</h2>
+ <div class="tools"><button class="primary" onclick="switchPage('email')">Inbox &amp; email settings</button>
+ <button class="light" onclick="rfComposeCompany()">New email</button></div></section>
+ <section class="card"><h2>Google Voice</h2>
+ <p>To call or text, open a customer in Accounts and choose Call or Text.</p>
+ <div class="tools"><select aria-label="Company for Google Voice" id="rfPhoneStore">${db.stores.map(st=>'<option value="'+esc(st.id)+'">'+esc(st.name)+'</option>').join('')}</select>
+ <button class="light" onclick="rfCompanyCommunicationSettings()" ${db.stores.length?'':'disabled'}>Google Voice settings</button></div>
+ ${db.stores.length?'':'<p>Add a company in Accounts to configure Google Voice.</p>'}</section>`+
+
  '<div class="card"><h2>▣ Accounting & Payments</h2><p>QuickBooks, payment methods and store-specific billing setup. Provider integrations require separate authorization.</p><button class="light" onclick="rfConnectionsStoreSetup()">Manage store billing setup</button></div>'+
- '<div class="card"><h2>↗ External Client Systems</h2><p>DonorFuse, KVM Collector and other client portals. Saved portal links are manual; they do not automatically synchronize records.</p><div class="tools"><select id="rfConnectionStore">'+db.stores.map(st=>'<option value="'+esc(st.id)+'">'+esc(st.name)+'</option>').join('')+'</select><button class="primary" onclick="rfEditConnection()">+ Add Connection</button></div><div class="tablewrap"><table><thead><tr><th>Client</th><th>System</th><th>Connection</th><th>Actions</th></tr></thead><tbody>'+rows.map(({st,c,i})=>'<tr><td>'+esc(st.name)+'</td><td>'+esc(c.provider)+'</td><td>'+esc(c.label||'Portal')+'<div class="small muted">Manual portal link</div></td><td><button class="light mini" onclick="rfOpenConnection(\''+esc(st.id)+'\','+i+')">Open Portal</button> <button class="light mini" onclick="rfEditConnection(\''+esc(st.id)+'\','+i+')">Edit</button> <button class="red mini" onclick="rfDeleteConnection(\''+esc(st.id)+'\','+i+')">Remove</button></td></tr>').join('')+'</tbody></table></div>'+(rows.length?'':'<p>No external connections configured yet.</p>')+'</div>';
+ '<div class="card"><h2>↗ External Client Systems</h2><p>DonorFuse, KVM Collector and other client portals. Saved portal links are manual; they do not automatically synchronize records.</p><div class="tools"><select id="rfConnectionStore">'+db.stores.map(st=>'<option value="'+esc(st.id)+'">'+esc(st.name)+'</option>').join('')+'</select><button class="primary" onclick="rfEditConnection()">+ Add Connection</button></div><div class="tablewrap"><table><thead><tr><th>Client</th><th>System</th><th>Connection</th><th>Actions</th></tr></thead><tbody>'+rows.map(({st,c,i})=>'<tr><td>'+esc(st.name)+'</td><td>'+esc(c.provider)+'</td><td>'+esc(c.label||'Portal')+'<div class="small muted">Manual portal link</div></td><td><button class="light mini" onclick="rfOpenConnection(\''+esc(st.id)+'\','+i+')">Open Portal</button> <button class="light mini" onclick="rfEditConnection(\''+esc(st.id)+'\','+i+')">Edit</button> <button class="red mini" onclick="rfDeleteConnection(\''+esc(st.id)+'\','+i+')">Remove</button></td></tr>').join('')+'</tbody></table></div>'+(rows.length?'':'<p>No external connections configured yet.</p>')+'</div><details class="card"><summary>Import accounts or invoices</summary><div class="tools"><button class="light" onclick="rfBulkImportAccounts()">Import customer CSV &amp; charges</button><button class="light" onclick="rfImportEmailInvoice()">Import invoice from email text</button></div></details>';
 }
 function rfConnectionsStoreSetup(){
  const sid=document.getElementById('rfConnectionStore')?.value||db.stores[0]?.id;
@@ -1149,10 +1156,29 @@ function rfConnectionsStoreSetup(){
  rfClientSetup(sid);
 }
 function rfCompanyCommunicationSettings(){
- const sid=document.getElementById('rfConnectionStore')?.value||db.stores[0]?.id;
- if(!sid){alert('Add a store first.');return}
- if(typeof rfCompanyCommunication==='function')rfCompanyCommunication(sid);
- else alert('Open the company Phone settings from its store profile.');
+ if(window.rfReadOnly)return;
+ const st=store(document.getElementById('rfPhoneStore')?.value);
+ if(!st)return alert('Choose a company first.');
+ const d=document.createElement('dialog');d.className='rf-mail-dialog';
+ d.innerHTML=`<h2>Google Voice settings</h2><p></p>
+ <label>Google account in this browser<select></select></label>
+ <label>Outgoing number (optional)<input type="tel"></label>
+ <div class="tools"><button class="primary">Save</button><button class="light">Cancel</button></div>`;
+ d.querySelector('p').textContent=st.name;
+ const account=d.querySelector('select'),phone=d.querySelector('input');
+ for(let i=0;i<10;i++)account.add(new Option('Google account '+(i+1),String(i)));
+ account.value=String(st.rfVoice?.index??0);phone.value=st.rfVoice?.number||'';
+ const [submit,cancel]=d.querySelectorAll('button');
+ cancel.onclick=()=>d.close();d.onclose=()=>d.remove();
+ submit.onclick=()=>{
+  const old=st.rfVoice;
+  st.rfVoice={...old,index:Number(account.value),number:phone.value.trim()};
+  if(save())d.close();else st.rfVoice=old;
+ };
+ document.body.append(d);d.showModal();
+
+
+
 }
 function rfEditConnection(sid,index){
  if(window.rfReadOnly)return;
@@ -1320,7 +1346,7 @@ function rfOpenEmailDraft(to,subject,body,sid){
 }
 function rfEmailCenter(){
  if(window.rfReadOnly)return;
- setHeader('Email','Send business emails and open your inbox.','<button class="primary" onclick="rfComposeCompany()">+ New email</button>');
+ setHeader('Email','Open a mailbox or email a customer.',`<button class="light" onclick="switchPage('connections')">Back to Client Connections</button><button class="primary" onclick="rfComposeCompany()">+ New email</button>`);
  const app=document.getElementById('app');
  app.innerHTML='<section class="card rf-email-center"><h2>Business email</h2><p class="muted">Search below for statements and invoices. Use New email to turn automatic billing on or off.</p><div id="rfMailboxes" class="rf-mailboxes"></div></section><section class="card"><h2>Email a customer</h2><input id="rfQuickSearch" placeholder="Search for a customer, invoice or phone number" aria-label="Search customers" style="width:100%;max-width:650px;padding:12px"><div id="rfEmailResults"></div></section>';
  const host=document.getElementById('rfMailboxes');if(window.rfGOpen){app.insertAdjacentHTML('afterbegin','<section class="card" id="rfGPanel">Loading Gmail…</section>');window.rfGOpen()}if(window.rfMailOwner){const btn=document.createElement('button');btn.className='light';btn.textContent='Other incoming email & invoice import';btn.onclick=rfOfficeInbox;host.before(btn)}for(const st of db.stores){
@@ -1734,36 +1760,9 @@ function rfOfficeInbox(){
  sel.onchange();close.onclick=()=>d.remove();d.onclose=()=>d.remove();document.body.append(d);d.showModal();rfInboxPoll(host)
 }
 if(window.rfMailOwner&&!window.rfReadOnly)setInterval(()=>{if(db.stores.some(s=>s.rfIntake?.auto||s.rfIntake?.sync))rfInboxPoll()},120000);
-window.rfCompanyEmailSettings=function(){
- if(window.rfReadOnly)return;
- const bg=document.createElement('div');bg.className='modalbg show';const panel=document.createElement('div');panel.className='modal';
- const title=document.createElement('h2');title.textContent='Business connections';
- const intro=document.createElement('p');intro.className='muted';intro.textContent='Choose a company to configure its phone, email or payment connections.';
- panel.append(title,intro);
- for(const st of db.stores){
-  const row=document.createElement('div');row.className='rf-email-result';
-  const name=document.createElement('b');name.textContent=st.name;row.append(name);
-  const email=document.createElement('button');email.className='light';email.textContent='Email';email.onclick=()=>{bg.remove();rfStoreEmailSettings(st.id)};
-  const voice=document.createElement('button');voice.className='light';voice.textContent='Phone';voice.onclick=()=>{
-   bg.remove();const idx=prompt('Google Voice account number (1–10)',String((st.rfVoice?.index??0)+1));if(idx===null)return;
-   const n=Number(idx);if(!Number.isInteger(n)||n<1||n>10)return alert('Enter a number from 1 to 10.');
-   const phone=prompt('Outgoing Google Voice phone number (optional)',st.rfVoice?.number||'');if(phone===null)return;
-   const old=st.rfVoice;st.rfVoice={index:n-1,number:phone.trim()};if(!save())st.rfVoice=old;
-  };
-  row.append(email,voice);panel.append(row);
- }
- const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>bg.remove();panel.append(close);bg.append(panel);document.body.append(bg);
-};
+window.rfCompanyEmailSettings=function(){if(!window.rfReadOnly)switchPage('connections')};
 function rfInstallSimpleWorkspace(){
  if(window.rfReadOnly)return;
- const previousNav=navRender;
- navRender=function(){
-  previousNav();const nav=document.getElementById('nav');if(!nav)return;
-  const button=document.createElement('button');button.textContent='✉ Email';button.className=page==='email'?'active':'';button.onclick=()=>switchPage('email');
-  const payments=[...nav.querySelectorAll('button')].find(b=>b.textContent.includes('Payments'));
-  if(payments)payments.after(button);else nav.append(button);
- if(window.rfMailOwner){const phone=document.createElement('button');phone.textContent='Communications';phone.onclick=()=>rfOfficePhone();button.before(phone)}
- };
  const previousRender=render;
  render=function(){if(page==='email'&&!window.rfReadOnly){navRender();rfEmailCenter();return}previousRender();};
  render();
