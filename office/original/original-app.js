@@ -1101,18 +1101,18 @@ function rfStoreEmailSettings(sid){
  const st=store(sid);if(!st||window.rfReadOnly||!window.rfMailOwner)return;
  const bg=document.createElement('div');bg.className='modalbg show';bg.style.cssText='display:flex;z-index:9999';
  const panel=document.createElement('div');panel.className='modal';panel.style.cssText='width:min(700px,95vw);max-height:90vh;overflow:auto';
- const h=document.createElement('h2');h.textContent='Email accounts — '+st.name;
- const hint=document.createElement('p');hint.className='muted';hint.textContent='Configure which mailbox belongs to this company. This does not authorize mailbox access yet. Incoming email reading and automatic imports will remain disabled until a secure provider connection is completed.';
  const provider=document.createElement('select');for(const v of ['Gmail','Google Workspace','Microsoft 365','Outlook / Hotmail','IONOS','Other IMAP/SMTP'])provider.add(new Option(v,v));provider.value=st.rfEmailProvider||'IONOS';
+ const h=document.createElement('h2');h.textContent='Company email — '+st.name;
+ const hint=document.createElement('p');hint.className='muted';hint.textContent='This address is for company correspondence. Bills arrive separately in the shared billing inbox.';
  const address=document.createElement('input');address.type='email';address.placeholder='company@example.com';address.value=st.rfEmailAddress||'';
- const mode=document.createElement('select');[['off','Off — do not import'],['review','Review before saving (recommended)'],['auto','Automatic — only unambiguous matches']].forEach(([v,t])=>mode.add(new Option(t,v)));mode.value=st.rfEmailImportMode||'review';
- const shared=document.createElement('input');shared.type='checkbox';shared.checked=!!st.rfEmailShared;
- const routing=document.createElement('textarea');routing.rows=3;routing.placeholder='One routing address or domain per line, e.g. billing@client.com';routing.value=st.rfEmailRouting||'';
- const status=document.createElement('p');status.className='muted';status.textContent='Connection status: Not connected. No emails are being read.';
+
+
+ const routing=document.createElement('textarea');routing.rows=3;routing.placeholder='Other company names used in bill subjects, one per line';routing.value=st.rfEmailRouting||'';
+
  const add=(label,control)=>{const l=document.createElement('label');l.style.cssText='display:block;margin:12px 0 5px;font-weight:600';l.textContent=label;panel.append(l,control)};
- panel.append(h,hint);add('Email provider',provider);add('Company email address',address);add('Invoice import preference (takes effect after mailbox authorization)',mode);
- const sharedLabel=document.createElement('label');sharedLabel.style.cssText='display:flex;gap:9px;align-items:center;margin:12px 0';sharedLabel.append(shared,document.createTextNode('This mailbox is shared by multiple companies'));panel.append(sharedLabel);
- add('Company routing addresses / domains (for future matching)',routing);panel.append(status);
+ panel.append(h,hint);add('Email provider',provider);add('Company email address',address);
+
+ add('Company names for matching incoming bills',routing);
  const saveBtn=document.createElement('button');saveBtn.type='button';saveBtn.className='primary';saveBtn.textContent='Save email preferences';saveBtn.style.cssText='position:relative;z-index:2;pointer-events:auto;min-height:44px;margin:12px 8px 0 0';
  const feedback=document.createElement('p');feedback.setAttribute('role','status');feedback.style.cssText='margin-top:10px;font-weight:600;white-space:pre-wrap';
  saveBtn.addEventListener('click',()=>{
@@ -1120,13 +1120,13 @@ function rfStoreEmailSettings(sid){
    const email=address.value.trim().replace(/^mailto:/i,'').trim();
    if(email&&!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)){feedback.textContent='Please enter a valid company email address.';address.focus();return}
    const original=store(sid);if(!original){feedback.textContent='Company not found. Close this window and reopen it.';return}
-   const keys=['rfEmailProvider','rfEmailAddress','rfEmailImportMode','rfEmailShared','rfEmailRouting'];
+   const keys=['rfEmailProvider','rfEmailAddress','rfEmailRouting'];
    const previous=keys.map(k=>original[k]);
-   const values=[provider.value,email,mode.value,shared.checked,routing.value.trim()];
+   const values=[provider.value,email,routing.value.trim()];
    keys.forEach((k,i)=>original[k]=values[i]);
    try{
      if(!save()){keys.forEach((k,i)=>original[k]=previous[i]);feedback.textContent='Could not save. Check the error message and try again.';return}
-     feedback.textContent='Saved successfully. Mailbox authorization is still required for automatic reading.';
+     feedback.textContent='Company preferences saved.';
      saveBtn.textContent='Saved';
      setTimeout(()=>{if(bg.isConnected){bg.remove();render()}},700);
    }catch(e){keys.forEach((k,i)=>original[k]=previous[i]);feedback.textContent='Save failed: '+(e?.message||String(e))}
@@ -1138,8 +1138,11 @@ function rfViewConnections(){
  setHeader('Client Connections','Manage email, Google Voice, billing and client portals.','');
  const rows=db.stores.flatMap(st=>(st.rfConnections||[]).map((c,i)=>({st,c,i})));
 
- return `<section class="card"><h2>Email</h2>
- <div class="tools"><button class="primary" onclick="switchPage('email')">Inbox &amp; email settings</button>
+ if(window.rfGOpen)setTimeout(window.rfGOpen,0);
+ return `${window.rfGOpen?'<section class="card" id="rfGPanel">Loading shared billing inbox…</section>':''}
+ ${window.rfMailOwner?'<details class="card"><summary>Other provider options</summary><button class="light" onclick="rfOfficeInbox()">Resend inbox settings</button></details>':''}
+ <section class="card"><h2>Outgoing email</h2>
+ <div class="tools"><button class="primary" onclick="switchPage('email')">Customer email &amp; company settings</button>
  <button class="light" onclick="rfComposeCompany()">New email</button></div></section>
  <section class="card"><h2>Google Voice</h2>
  <p>To call or text, open a customer in Accounts and choose Call or Text.</p>
@@ -1346,16 +1349,16 @@ function rfOpenEmailDraft(to,subject,body,sid){
 }
 function rfEmailCenter(){
  if(window.rfReadOnly)return;
- setHeader('Email','Open a mailbox or email a customer.',`<button class="light" onclick="switchPage('connections')">Back to Client Connections</button><button class="primary" onclick="rfComposeCompany()">+ New email</button>`);
+ setHeader('Outgoing email','Send statements or manage company addresses.',`<button class="light" onclick="switchPage('connections')">Back to Client Connections</button><button class="primary" onclick="rfComposeCompany()">+ New email</button>`);
  const app=document.getElementById('app');
- app.innerHTML='<section class="card rf-email-center"><h2>Business email</h2><p class="muted">Search below for statements and invoices. Use New email to turn automatic billing on or off.</p><div id="rfMailboxes" class="rf-mailboxes"></div></section><section class="card"><h2>Email a customer</h2><input id="rfQuickSearch" placeholder="Search for a customer, invoice or phone number" aria-label="Search customers" style="width:100%;max-width:650px;padding:12px"><div id="rfEmailResults"></div></section>';
- const host=document.getElementById('rfMailboxes');if(window.rfGOpen){app.insertAdjacentHTML('afterbegin','<section class="card" id="rfGPanel">Loading Gmail…</section>');window.rfGOpen()}if(window.rfMailOwner){const btn=document.createElement('button');btn.className='light';btn.textContent='Other incoming email & invoice import';btn.onclick=rfOfficeInbox;host.before(btn)}for(const st of db.stores){
+ app.innerHTML='<section class="card rf-email-center"><h2>Company addresses</h2><p class="muted">Incoming bills go to the shared inbox in Client Connections.</p><div id="rfMailboxes" class="rf-mailboxes"></div></section><section class="card"><h2>Email a customer</h2><input id="rfQuickSearch" placeholder="Search for a customer, invoice or phone number" aria-label="Search customers" style="width:100%;max-width:650px;padding:12px"><div id="rfEmailResults"></div></section>';
+ const host=document.getElementById('rfMailboxes');for(const st of db.stores){
   const box=rfMailbox(st),card=document.createElement('div');card.className='rf-mailbox-card';
   const title=document.createElement('h3');title.textContent=st.name;
   const info=document.createElement('p');info.className='muted rf-mail-mark';info.textContent=box.email||'Email address not set';
   const status=document.createElement('small');status.textContent=box.url?'Webmail access · Not synchronized':'Choose email provider';
   const buttons=document.createElement('div');buttons.className='tools';
-  const read=document.createElement('button');read.className='primary';read.textContent=box.url?'Open inbox':'Set up email';read.onclick=()=>rfOpenMailbox(st);
+  const read=document.createElement('button');read.className='primary';read.textContent=box.url?'Open webmail':'Set up email';read.onclick=()=>rfOpenMailbox(st);
   const write=document.createElement('button');write.className='light';write.textContent='New email';write.onclick=()=>rfComposeCompany(st.id);
   const setup=document.createElement('button');setup.className='light';setup.textContent='Settings';setup.onclick=()=>rfStoreEmailSettings(st.id);
   buttons.append(read,write,setup);card.append(title,info,status,buttons);host.append(card);
@@ -1768,20 +1771,42 @@ function rfInstallSimpleWorkspace(){
  render();
 }
 
+function rfGFields(m){
+ const body=String(m.body||'').split(/^\s*(?:>|On .+ wrote:|---+\s*Original Message)/im)[0];
+ const text=(m.subject||'')+'\n'+body;
+ const date=v=>{
+  const us=v?.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return us?[us[3],us[1].padStart(2,'0'),us[2].padStart(2,'0')].join('-'):v||'';
+ };
+ return {
+  customer:text.match(/\b(?:customer(?: name)?|bill to)[ \t]*:[ \t]*([^\n\r|;]+)/i)?.[1]?.trim()||'',
+  invoice:text.match(/\binvoice[ \t]*(?:number|no\.?|#|:)[ \t]*[:#]?[ \t]*([\w.-]*\d[\w.-]*)/i)?.[1]||'',
+  amount:text.match(/\b(?:amount due|balance due|total|amount)[ \t]*:?[ \t]*\$?([\d,.]+)/i)?.[1]||'',
+  date:date(text.match(/^(?:invoice )?date[ \t]*:?[ \t]*([\d\/-]+)/im)?.[1]),
+  due:date(text.match(/^due(?: date)?[ \t]*:?[ \t]*([\d\/-]+)/im)?.[1]),
+  description:m.subject||''
+ };
+}
 function rfGMatch(item,groups){
- const m=item.msg, norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/['’]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
- const words=' '+norm(m.subject)+'  '+norm(m.body.slice(0,900))+' ';
- const has=s=>norm(s).length>=4&&words.includes(' '+norm(s)+' ');
- const stores=db.stores.filter(s=>[s.name,s.legal,...String(s.rfEmailRouting||'').split(/[,\n]/)].some(has));
- const sender=String(m.from).toLowerCase().match(/[^\s<>@]+@[^\s<>@]+/)?.[0];
+ const m=item.msg, fields=rfGFields(m);
+ const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/['’]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ const clean=s=>norm(String(s||'').replace(/\S+@\S+/g,' '));
+ const subject=clean(m.subject),top=clean(String(m.body||'').split(/\r?\n/).filter(x=>x.trim()).slice(0,3).join(' '));
+ const has=(words,value)=>norm(value).length>=3&&(' '+words+' ').includes(' '+norm(value)+' ');
+ const stores=db.stores.filter(s=>[s.name,s.legal,...String(s.rfEmailRouting||'').split(/[,\n]/)].some(v=>v&&!v.includes('@')&&(has(subject,v)||has(top,v))));
  const st=stores.length===1?stores[0]:null;
- const matched=item.assigned?groups.filter(g=>g.some(p=>String(p.id)===item.assigned)):
- !st?[]:groups.filter(g=>g.some(p=>p.storeId===st.id&&(
-  (sender&&[p.email,p.owner1Email,p.owner2Email].some(e=>String(e||'').trim().toLowerCase()===sender))||
-  has(p.customer)||(has(p.invoice)&&/\d/.test(p.invoice)&&/\binvoice\b/i.test(words))
- )));
- const p=matched.length===1?matched[0][0]:null;
- return {p,st:p?db.stores.find(s=>s.id===p.storeId):st};
+ const saved=db.payments.find(p=>p.rfInboundId==='gmail-'+m.id);
+ const assigned=item.assigned||saved?.id;
+ let matches=[];
+ if(assigned)matches=groups.filter(g=>g.some(p=>String(p.id)===String(assigned)));
+ else if(st){
+  const own=groups.filter(g=>g.some(p=>String(p.storeId)===String(st.id)));
+  const byName=own.filter(g=>g.some(p=>fields.customer?norm(p.customer)&&norm(p.customer)===norm(fields.customer):has(subject,p.customer)||has(top,p.customer)));
+  const byInvoice=own.filter(g=>g.some(p=>fields.invoice&&String(p.invoice||'').trim().toLowerCase()===fields.invoice.toLowerCase()));
+  matches=fields.customer&&!byName.length?[]:[...new Set([...byName,...byInvoice])];
+ }
+ const p=matches.length===1?matches[0][0]:null;
+ return {p,st:p?db.stores.find(s=>s.id===p.storeId):st,fields,imported:!!saved};
 }
 (function(){
  if(!window.rfMailOwner||window.rfReadOnly||!window.rfGApi)return;
@@ -1806,25 +1831,28 @@ function rfGMatch(item,groups){
    history.innerHTML='<summary>Gmail ('+hits.length+')</summary>'+hits.map(r=>message(r.msg)).join('<hr>');
   }
   if(!box)return;
-  const pending=rows.filter(r=>!r.p),shown=filter==='review'?pending:rows;
+  const pending=rows.filter(r=>!r.imported&&(!r.p||r.fields.invoice||r.fields.amount||r.msg.files?.length)),shown=filter==='review'?pending:rows;
   if(page*15>=shown.length)page=0;
   const status=!state.enabled?'Disconnected':!state.checked?'Waiting for Google setup':
     (Date.now()-Date.parse(state.checked)>1800000?'Check connection · ':'')+'Last check '+new Date(state.checked).toLocaleString();
-  box.innerHTML='<h2>Gmail inbox</h2><p>'+esc(status)+' · '+Math.round((state.used||0)/120000)+'% of 12 MB used</p>'+
-   '<button class="primary" id="rgStart">'+(state.enabled?'Replace connection':'Connect Gmail')+'</button> '+(state.enabled?'<button id="rgStop">Disconnect</button> ':'')+
-   '<button id="rgRefresh">Refresh</button><p class="muted">New inbox mail only. Use a dedicated billing Gmail account. Matches use company names and aliases, then customer names, sender addresses or invoice numbers. Review bills before adding them.</p>'+
+  box.innerHTML='<h2>Shared billing inbox</h2><p>One Gmail address receives bills for all companies. Customer email addresses stay separate.</p><p>'+esc(status)+' · '+Math.round((state.used||0)/120000)+'% of 12 MB used</p>'+
+   '<button class="primary" id="rgStart">'+(state.enabled&&state.checked?'Replace connection':'Connect billing Gmail')+'</button> '+(state.enabled?'<button id="rgStop">Disconnect</button> ':'')+
+   '<button id="rgRefresh">Refresh</button><p class="muted">After setup, new mail arrives every 10 minutes. Put the company in the subject or first lines. Remitford prepares bills from the message text using customer names and invoice numbers. Review before posting. Attachments stay in Gmail.</p>'+
    '<button id="rgReview" '+(filter==='review'?'disabled':'')+'>Needs review ('+pending.length+')</button> <button id="rgAll" '+(filter==='all'?'disabled':'')+'>All mail ('+rows.length+')</button><div id="rgItems"></div>';
   const $=id=>box.querySelector('#rg'+id);
   $('Start').onclick=async()=>{
+   const inbox=prompt('Enter the one dedicated Gmail address that receives bills for all companies.')?.trim().toLowerCase();
+   if(!inbox)return;
+   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(inbox))return alert('Enter a valid email address.');
    if(!confirm('This copies new inbox messages, including sender, subject, attachment names and up to 6,000 characters, to your private Remitford inbox. Google will request Gmail access. Any previous connection will stop. Continue?'))return;
    try{
     const result=await api('connect');
     const dialog=document.createElement('dialog');
     dialog.style.cssText='max-width:min(620px,90vw);border:0;border-radius:16px;padding:24px';
-    dialog.innerHTML='<h2>Connect your billing Gmail</h2><ol><li>Copy the private script below. Keep it private.</li><li>Open <a target="_blank" rel="noopener noreferrer" href="https://script.google.com/home/projects/create">a new Google script</a> under the billing account. Replace the sample code and save.</li><li>Run <b>startRemitford</b> and approve Google access. Return here and refresh.</li></ol><textarea readonly style="width:100%;height:120px"></textarea><p>Checks every 10 minutes. To stop the Google schedule, run stopRemitford in the same script.</p><button class="primary">Copy script</button> <button>Close</button>';
+    dialog.innerHTML='<h2>Connect your billing Gmail</h2><ol><li>Copy the private script below. Keep it private.</li><li>Open <a target="_blank" rel="noopener noreferrer" href="https://script.google.com/home/projects/create">a new Google script</a> as <strong>'+esc(inbox)+'</strong>. Replace the sample code and save.</li><li>Run <b>startRemitford</b> and approve Google access. Return here and refresh.</li></ol><textarea readonly style="width:100%;height:120px"></textarea><p>Checks every 10 minutes. To stop the Google schedule, run stopRemitford in the same script.</p><button class="primary">Copy script</button> <button>Close</button>';
     document.body.append(dialog);
     const area=dialog.querySelector('textarea');
-    area.value=window.rfGTemplate(result.key);
+    area.value=window.rfGTemplate(result.key,inbox);
     dialog.querySelector('button').onclick=async e=>{const b=e.currentTarget;area.select();try{await navigator.clipboard.writeText(area.value);b.textContent='Copied'}catch{b.textContent='Press Ctrl+C'}};
     dialog.querySelector('button:last-child').onclick=()=>dialog.close();
     dialog.onclose=()=>{dialog.remove();sync()};dialog.showModal();
@@ -1839,7 +1867,7 @@ function rfGMatch(item,groups){
   for(const r of shown.slice(page*15,page*15+15)){
    const el=document.createElement('details'),m=r.msg;
    el.style.cssText='padding:14px 0;border-bottom:1px solid #dde6f2;overflow-wrap:anywhere';
-   el.innerHTML='<summary style="cursor:pointer">'+esc([r.st?.name,r.p?.customer||'Needs review',m.subject||m.from].filter(Boolean).join(' · '))+'</summary>'+message(m)+'<p><button>Assign customer</button> <button>Review invoice</button></p><div class="rgEdit"></div>';
+   el.innerHTML='<summary style="cursor:pointer">'+esc([r.st?.name,r.p?.customer||r.fields.customer||'Needs review',r.imported?'Imported':'',m.subject||m.from].filter(Boolean).join(' · '))+'</summary>'+message(m)+'<p><button>Assign customer</button> <button>Review invoice</button></p><div class="rgEdit"></div>';
    panel.append(el);
    const [assign,bill]=el.querySelectorAll('button'),edit=el.querySelector('.rgEdit');
    assign.onclick=()=>{
@@ -1853,8 +1881,7 @@ function rfGMatch(item,groups){
     edit.querySelector('button').onclick=async()=>{if(!select.value)return;try{await api('assign',{seq:r.seq,row:select.value});list.find(x=>x.seq===r.seq).assigned=select.value;renderMail()}catch(e){alert(e.message)}};
    };
    bill.onclick=()=>{
-    const content=m.subject+'\n'+m.body;
-    const fields={customer:r.p?.customer||content.match(/(?:customer|bill to)\s*:\s*([^\n]+)/i)?.[1],invoice:content.match(/\binvoice\s*(?:number|no\.?|#|:)\s*[:#]?\s*([\w.-]*\d[\w.-]*)/i)?.[1],amount:content.match(/(?:amount due|balance due|total)\s*:?\s*\$?([\d,.]+)/i)?.[1],date:content.match(/invoice date\s*:?\s*(\d{4}-\d\d-\d\d)/i)?.[1],due:content.match(/due date\s*:?\s*(\d{4}-\d\d-\d\d)/i)?.[1],description:m.subject};
+    const fields={...r.fields,customer:r.p?.customer||r.fields.customer};
     const ref='gmail-'+m.id;
     if(db.payments.some(p=>p.rfInboundId===ref)){edit.textContent='Already imported';return}
     edit.innerHTML='<form style="display:grid;gap:8px;max-width:440px"><select name="store" required><option value="">Choose manual store</option></select>'+Object.keys(fields).map(k=>'<label>'+esc(k)+' <input name="'+k+'" type="'+(['due','date'].includes(k)?'date':'text')+'" value="'+esc(fields[k]||'')+'"></label>').join('')+'<button class="primary">Confirm and add bill</button></form>';
@@ -1887,7 +1914,7 @@ function rfGMatch(item,groups){
   finally{busy=false}
  }
  window.rfGOpen=sync;
- setInterval(()=>{if(host()&&!document.hidden)sync()},60000);
+ setInterval(()=>{if((host()||document.getElementById('rfGHistory'))&&!document.hidden)sync()},60000);
 })();
 
 rfInstallSimpleWorkspace();
