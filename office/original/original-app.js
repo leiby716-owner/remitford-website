@@ -509,7 +509,7 @@ function rfCollectorSaveCall(id){
 const rfDailyCss='<style>.rf-daily-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center;padding:16px 26px;background:#fff;border-bottom:1px solid #e7ecf2}.rf-daily-actions button{padding:11px 16px!important;border-radius:9px!important;font-size:13px!important;font-weight:700!important}.rf-daily-actions .primary{background:#145b9a!important;color:#fff!important}.rf-collector-account .rf-section h3{margin-bottom:12px}.rf-account-dialog .rf-collector-account .rf-collector-totals{background:#f1f6fb!important}.rf-account-dialog .rf-collector-account .rf-section{border-bottom:1px solid #edf0f4!important}@media(max-width:650px){.rf-daily-actions{padding:12px!important;gap:6px}.rf-daily-actions button{flex:1 1 42%;padding:10px!important}}</style>';
 const rfCollectorPolish="<style>\n.rf-account-overlay{background:rgba(13,30,49,.48)!important;backdrop-filter:blur(3px)}\n.rf-account-dialog.workspace{background:#fff!important;border-radius:16px!important;box-shadow:0 24px 90px #091e3245!important;padding:0!important;max-width:1150px!important;overflow:auto!important}\n.rf-account-dialog .rf-account-top{position:sticky;top:0;z-index:5;background:#fff!important;border-bottom:1px solid #e5eaf0!important;color:#233b53!important;margin:0!important;padding:10px 22px!important}\n.rf-account-dialog .rf-account-top>span{font-size:13px;font-weight:700}\n.rf-account-dialog .rf-collector-identity{background:#fff!important;padding:23px 27px!important}\n.rf-account-dialog .rf-collector-identity h2{font-size:27px!important;font-weight:760!important;letter-spacing:-.5px}\n.rf-account-dialog .rf-collector-contact-actions button,.rf-account-dialog .rf-inline-actions button{border-radius:8px!important;font-weight:650!important}\n.rf-account-dialog .rf-collector-contact-actions button{background:#eaf2fb!important;border:1px solid #c9dbee!important;color:#14477c!important}\n.rf-account-dialog .rf-collector-account .rf-account-overview{background:#fff!important;padding:14px 27px 20px!important}\n.rf-account-dialog .rf-collector-account .rf-collector-totals{border:0!important;background:#f5f8fc!important;gap:1px!important;border-radius:12px!important}\n.rf-account-dialog .rf-collector-account .rf-collector-totals>div{border:0!important;padding:18px!important}\n.rf-account-dialog .rf-collector-account .rf-collector-totals strong{font-size:27px!important;letter-spacing:-.6px}\n.rf-account-dialog .rf-collector-account .rf-section{padding:20px 27px!important;border-top:1px solid #edf0f4!important}\n.rf-account-dialog .rf-collector-account h3{font-size:17px!important}\n.rf-account-dialog .rf-collector-account .rf-call-form{max-width:820px}\n.rf-account-dialog .rf-collector-account .rf-pill{border-radius:8px!important;background:#f1f5fa!important;color:#244c72!important;font-weight:650}\n.rf-account-dialog .rf-collector-account details{padding:0 27px!important}\n.rf-account-dialog .rf-collector-account details>summary{font-size:16px!important;padding:18px 0!important}\n.rf-account-dialog .rf-collector-account th{background:#f7f9fc!important}\n.rf-account-dialog .rf-collector-account td,.rf-account-dialog .rf-collector-account th{padding:12px 10px!important}\n.rf-account-dialog>.rf-legacy-details{margin:16px 27px!important;background:#fafbfc!important}\n@media(max-width:680px){.rf-account-dialog .rf-collector-identity{flex-direction:column;align-items:stretch!important}.rf-account-dialog .rf-collector-identity b,.rf-account-dialog .rf-collector-identity small{text-align:left!important}.rf-account-dialog .rf-collector-account .rf-account-overview,.rf-account-dialog .rf-collector-account .rf-section{padding:14px!important}}\n</style>";
 const rfSimplifiedCss='<style>.rf-simple-account .rf-section{padding:20px 25px!important}.rf-simple-account .rf-section h3{margin:0 0 12px!important;font-size:17px!important}.rf-simple-account .rf-collector-totals{background:#f3f7fc!important;border:0!important}.rf-simple-account .rf-section:nth-child(3){background:#f8fbff}.rf-simple-account .rf-section:nth-child(3) details{border:0!important;padding:0!important}.rf-simple-account>details{padding:0 25px!important}.rf-daily-actions{position:relative;display:flex;gap:9px;flex-wrap:wrap;padding:16px 25px!important}.rf-daily-actions button:first-child{background:#135c9c!important;color:#fff!important;font-size:15px!important;font-weight:800!important;padding:12px 20px!important}.rf-collector-identity .rf-collector-contact-actions{font-size:13px;color:#345}.rf-account-dialog .rf-legacy-details{margin:14px 25px!important}</style>';
-function rfCollectorStyleAccount(id,rr){
+function rfCollectorStyleAccount(id,rr){if(window.rfGOpen)setTimeout(window.rfGOpen,0);
  const p=rr[0],bills=accountInvoices(rr),balance=accountBalance(rr),k=rr.find(x=>x.kvm)?.kvm||{},w=rr.find(x=>x.workflow)?.workflow||{};
  const billed=bills.reduce((v,x)=>v+num(x.original),0),paid=bills.reduce((v,x)=>v+num(x.paid),0);
  const collectorMoney=v=>Number(String(v||'').replace(/[^0-9.-]/g,''));
@@ -523,10 +523,10 @@ function rfCollectorStyleAccount(id,rr){
  const collectorCalls=Array.isArray(details.calls)?details.calls:[];
  const collectorTexts=Array.isArray(details.texts)?details.texts:[];
  const rowValue=(r,...names)=>{const key=Object.keys(r).find(k=>names.some(n=>k.toLowerCase().trim()===n));return key?r[key]:'—'};
+ const tr=(cells)=>'<tr>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
  const collectorPledgeRows=collectorPledges.map(r=>tr([esc(rowValue(r,'date')),esc(rowValue(r,'campaign')),esc(rowValue(r,'item','reason','description')),esc(rowValue(r,'fundraiser')),esc(rowValue(r,'pledged')),esc(rowValue(r,'paid')),esc(rowValue(r,'open','balance'))])).join('');
  const collectorPaymentRows=collectorPayments.map(r=>tr([esc(rowValue(r,'date')),esc(rowValue(r,'method')),esc(rowValue(r,'for','campaign')),esc(rowValue(r,'amount'))])).join('');
  const btn=(label,call)=>'<button class="light mini" onclick="'+call+'">'+label+'</button>';
- const tr=(cells)=>'<tr>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
  const table=(heads,rows)=>'<div class="tablewrap"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
  const sizes=['Small','Medium','Large'].map(label=>'<span class="rf-pill">'+label+' ('+((k.sizeCounts||{})[label.toLowerCase()]??'—')+')</span>').join('');
  const pledgeRows=bills.map(v=>tr([esc(v.invoiceDate||'—'),esc(v.invoice||'—'),money(v.original),money(v.paid),money(v.balance)])).join('');
@@ -534,7 +534,7 @@ function rfCollectorStyleAccount(id,rr){
  const callRows=history.map(x=>'<div class="rf-call-entry"><b>'+esc(x.date||'—')+'</b><span>'+esc(x.result||x.type||'Action')+'</span><div>'+esc(x.note||x.notes||'')+'</div></div>').join('');
  const controls='<div class="rf-call-form"><label>What happened?</label><select id="rf-call-outcome" onchange=""><option>Completed</option><option>Promise to pay</option><option>Disputed / hold</option><option>Reschedule</option></select><textarea id="rf-call-note" placeholder="Note (optional)" rows="2"></textarea><div class="rf-inline-actions"><span>Follow up on</span><input type="date" id="rf-call-date"><button class="light mini" onclick="document.getElementById(\'rf-call-date\').value=workDate(1)">Tomorrow</button><button class="light mini" onclick="document.getElementById(\'rf-call-date\').value=workDate(7)">Next week</button><button class="primary mini" onclick="rfCollectorSaveCall(\''+esc(id)+'\')">Log call</button></div></div>';
  const style='<style>.rf-collector-contact-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:9px}.rf-collector-contact-actions b{font-size:13px!important;font-weight:600;text-align:left!important;margin-right:4px}.rf-collector-contact-actions button{padding:5px 11px}.rf-collector-identity{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#f6f7f9;border-bottom:1px solid #dce3eb;padding:18px 22px}.rf-collector-identity h2{margin:0 0 5px;font-size:24px}.rf-identity-contact{font-size:13px;color:#50657a}.rf-collector-identity b{font-size:25px;display:block;text-align:right}.rf-collector-identity small{display:block;text-align:right;color:#50657a}.rf-collector-account{background:#fff;border:0;border-radius:0;margin:0;overflow:hidden;color:#172d44;box-shadow:none}.rf-collector-account .rf-account-overview{padding:16px 20px 10px;background:#f5f6f8}.rf-collector-account .rf-pledge-filters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.rf-collector-account .rf-pill{display:inline-flex;padding:6px 13px;background:#edf4fa;border:1px solid #dce6f0;border-radius:22px;font-size:12px}.rf-collector-account .rf-collector-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #e1e7ee;border-radius:10px;overflow:hidden;background:#fff}.rf-collector-account .rf-collector-totals>div{padding:13px 17px;border-right:1px solid #e1e7ee}.rf-collector-account .rf-collector-totals small{display:block;color:#637488;font-size:12px}.rf-collector-account .rf-collector-totals strong{font-size:24px;font-weight:750}.rf-collector-account .rf-collector-totals>div:last-child strong{color:#173e67}.rf-collector-account .rf-section{padding:15px 20px;border-top:0}.rf-collector-account .rf-call-form{display:grid;gap:8px}.rf-collector-account .rf-call-form select,.rf-collector-account .rf-call-form textarea{width:100%;padding:11px;border:1px solid #cbd3dc;border-radius:5px;background:#fff}.rf-collector-account .rf-call-form input[type=date]{padding:7px;border:1px solid #cbd3dc;border-radius:5px}.rf-collector-account h3{font-size:15px;margin:0 0 10px}.rf-collector-account .rf-inline-actions{display:flex;flex-wrap:wrap;gap:8px}.rf-collector-account table{width:100%;border-collapse:collapse;font-size:13px}.rf-collector-account th{background:#f1f5f9;color:#4c6177}.rf-collector-account td,.rf-collector-account th{padding:9px;border-bottom:1px solid #e6ebf0;text-align:left}.rf-collector-account details{border-top:1px solid #e7ecf2;padding:0 20px}.rf-collector-account details summary{font-size:14px;font-weight:700;padding:15px 0;cursor:pointer}.rf-collector-account .rf-call-entry{border-bottom:1px solid #edf0f4;padding:9px 0}.rf-collector-account .rf-call-entry span{margin-left:12px}.rf-collector-account .rf-call-entry div{color:#53667a;margin-top:4px}.rf-legacy-details{background:#f9fbfe;border:1px solid #dfe6ee;border-radius:12px;padding:10px 16px;margin:14px 0}.rf-legacy-details>summary{font-weight:700;cursor:pointer;padding:8px;color:#234668}@media(max-width:650px){.rf-collector-account .rf-collector-totals{grid-template-columns:1fr}.rf-collector-account .rf-collector-totals>div{border-right:0;border-bottom:1px solid #e1e7ee}}</style>';
- return style+'<div class="rf-collector-account rf-simple-account"><section class="rf-section"><h3>Account balance</h3><div class="rf-collector-totals"><div><small>Total billed</small><strong>'+money(billed)+'</strong></div><div><small>Paid</small><strong>'+money(paid)+'</strong></div><div><small>Still due</small><strong>'+money(balance)+'</strong></div></div></section><section class="rf-section"><h3>Open bills</h3>'+(collectorPledges.length?table(['Date','Campaign','Reason','Fundraiser','Original','Paid','Due'],collectorPledgeRows):table(['Date','Bill','Original','Paid','Due'],pledgeRows))+'</section><section class="rf-section"><h3>Next follow-up: '+esc(w.due||k.follow||'Not scheduled')+'</h3><details><summary>Log a call or set follow-up</summary>'+controls+'</details></section><details open><summary>Payments ('+(collectorPayments.length||payments.length)+')</summary>'+(collectorPayments.length?table(['Date','Method','For','Amount'],collectorPaymentRows):table(['Date','Method','Bill','Amount','Status'],paymentRows))+'</details><details><summary>Calls and notes ('+(collectorCalls.length||history.length)+')</summary>'+(collectorCalls.length?collectorCalls.map(x=>'<div class="rf-call-entry">'+esc(typeof x==='string'?x:JSON.stringify(x))+'</div>').join(''):callRows||'<p>No calls recorded.</p>')+'</details><details><summary>Messages ('+collectorTexts.length+')</summary>'+(collectorTexts.length?collectorTexts.map(x=>'<div class="rf-call-entry">'+esc(typeof x==='string'?x:JSON.stringify(x))+'</div>').join(''):'<p>No messages imported.</p>')+'</details><details><summary>Payment plan</summary><p>'+esc(rfKvmPlan(k)||'No plan recorded')+'</p></details></div>';
+ return style+'<div class="rf-collector-account rf-simple-account"><section class="rf-section"><h3>Account balance</h3><div class="rf-collector-totals"><div><small>Total billed</small><strong>'+money(billed)+'</strong></div><div><small>Paid</small><strong>'+money(paid)+'</strong></div><div><small>Still due</small><strong>'+money(balance)+'</strong></div></div></section><section class="rf-section"><h3>Open bills</h3>'+(collectorPledges.length?table(['Date','Campaign','Reason','Fundraiser','Original','Paid','Due'],collectorPledgeRows):table(['Date','Bill','Original','Paid','Due'],pledgeRows))+'</section><section class="rf-section"><h3>Next follow-up: '+esc(w.due||k.follow||'Not scheduled')+'</h3><details><summary>Log a call or set follow-up</summary>'+controls+'</details></section><details open><summary>Payments ('+(collectorPayments.length||payments.length)+')</summary>'+(collectorPayments.length?table(['Date','Method','For','Amount'],collectorPaymentRows):table(['Date','Method','Bill','Amount','Status'],paymentRows))+'</details><details><summary>Calls and notes ('+(collectorCalls.length||history.length)+')</summary>'+(collectorCalls.length?collectorCalls.map(x=>'<div class="rf-call-entry">'+esc(typeof x==='string'?x:JSON.stringify(x))+'</div>').join(''):callRows||'<p>No calls recorded.</p>')+'</details>'+(window.rfGOpen?'<details id="rfGHistory" data-row="'+esc(p.id)+'"><summary>Gmail</summary></details>':'')+'<details><summary>Messages ('+collectorTexts.length+')</summary>'+(collectorTexts.length?collectorTexts.map(x=>'<div class="rf-call-entry">'+esc(typeof x==='string'?x:JSON.stringify(x))+'</div>').join(''):'<p>No messages imported.</p>')+'</details><details><summary>Payment plan</summary><p>'+esc(rfKvmPlan(k)||'No plan recorded')+'</p></details></div>';
 }
 function rfCustomerSummary(id,rr){
  const m=smartMeta(rr), info=m.profile||{}, w=rr.find(x=>x.workflow)?.workflow||{}, bills=accountInvoices(rr), payments=rr.filter(x=>cleared(x.status)&&num(x.paid)>0).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))), last=payments[0], history=(w.history||[]).filter(x=>x.date).sort((a,b)=>String(b.date).localeCompare(String(a.date))), contact=history[0];
@@ -1323,7 +1323,7 @@ function rfEmailCenter(){
  setHeader('Email','Send business emails and open your inbox.','<button class="primary" onclick="rfComposeCompany()">+ New email</button>');
  const app=document.getElementById('app');
  app.innerHTML='<section class="card rf-email-center"><h2>Business email</h2><p class="muted">Search below for statements and invoices. Use New email to turn automatic billing on or off.</p><div id="rfMailboxes" class="rf-mailboxes"></div></section><section class="card"><h2>Email a customer</h2><input id="rfQuickSearch" placeholder="Search for a customer, invoice or phone number" aria-label="Search customers" style="width:100%;max-width:650px;padding:12px"><div id="rfEmailResults"></div></section>';
- const host=document.getElementById('rfMailboxes');if(window.rfMailOwner){const btn=document.createElement('button');btn.className='light';btn.textContent='Incoming email & invoice import';btn.onclick=rfOfficeInbox;host.before(btn)}for(const st of db.stores){
+ const host=document.getElementById('rfMailboxes');if(window.rfGOpen){app.insertAdjacentHTML('afterbegin','<section class="card" id="rfGPanel">Loading Gmail…</section>');window.rfGOpen()}if(window.rfMailOwner){const btn=document.createElement('button');btn.className='light';btn.textContent='Other incoming email & invoice import';btn.onclick=rfOfficeInbox;host.before(btn)}for(const st of db.stores){
   const box=rfMailbox(st),card=document.createElement('div');card.className='rf-mailbox-card';
   const title=document.createElement('h3');title.textContent=st.name;
   const info=document.createElement('p');info.className='muted rf-mail-mark';info.textContent=box.email||'Email address not set';
@@ -1768,6 +1768,129 @@ function rfInstallSimpleWorkspace(){
  render=function(){if(page==='email'&&!window.rfReadOnly){navRender();rfEmailCenter();return}previousRender();};
  render();
 }
+
+function rfGMatch(item,groups){
+ const m=item.msg, norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/['’]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ const words=' '+norm(m.subject)+'  '+norm(m.body.slice(0,900))+' ';
+ const has=s=>norm(s).length>=4&&words.includes(' '+norm(s)+' ');
+ const stores=db.stores.filter(s=>[s.name,s.legal,...String(s.rfEmailRouting||'').split(/[,\n]/)].some(has));
+ const sender=String(m.from).toLowerCase().match(/[^\s<>@]+@[^\s<>@]+/)?.[0];
+ const st=stores.length===1?stores[0]:null;
+ const matched=item.assigned?groups.filter(g=>g.some(p=>String(p.id)===item.assigned)):
+ !st?[]:groups.filter(g=>g.some(p=>p.storeId===st.id&&(
+  (sender&&[p.email,p.owner1Email,p.owner2Email].some(e=>String(e||'').trim().toLowerCase()===sender))||
+  has(p.customer)||(has(p.invoice)&&/\d/.test(p.invoice)&&/\binvoice\b/i.test(words))
+ )));
+ const p=matched.length===1?matched[0][0]:null;
+ return {p,st:p?db.stores.find(s=>s.id===p.storeId):st};
+}
+(function(){
+ if(!window.rfMailOwner||window.rfReadOnly||!window.rfGApi)return;
+ let list=[],state={},busy=false,filter='review',page=0;
+ const api=window.rfGApi;
+ const host=()=>document.getElementById('rfGPanel');
+ function message(m){
+  const thread=String(m.thread);
+  return '<div style="overflow-wrap:anywhere"><strong>'+esc(m.subject||'(No subject)')+'</strong><br>'+esc(m.from)+' · '+esc(new Date(m.time).toLocaleString())+
+   '<p style="white-space:pre-wrap;max-height:260px;overflow:auto">'+esc(m.body)+(m.more?'…':'')+'</p>'+
+   (Array.isArray(m.files)&&m.files.length?'<p>Attachments in Gmail · '+esc(m.files.join(', '))+'</p>':'')+
+   (/^[a-f0-9]{6,40}$/.test(thread)?'<a href="https://mail.google.com/mail/u/0/#all/'+thread+'" target="_blank" rel="noopener noreferrer">Open original in Gmail</a>':'')+'</div>';
+ }
+ function renderMail(){
+  const box=host(),history=document.getElementById('rfGHistory');
+  if(!box&&!history)return;
+  const groups=[...accountGroups(db.payments).values()];
+  const rows=list.map(item=>({...item,...rfGMatch(item,groups)}));
+  if(history){
+   const rr=groups.find(g=>g.some(p=>String(p.id)===history.dataset.row));
+   const hits=rows.filter(r=>rr&&r.p===rr[0]);
+   history.innerHTML='<summary>Gmail ('+hits.length+')</summary>'+hits.map(r=>message(r.msg)).join('<hr>');
+  }
+  if(!box)return;
+  const pending=rows.filter(r=>!r.p),shown=filter==='review'?pending:rows;
+  if(page*15>=shown.length)page=0;
+  const status=!state.enabled?'Disconnected':!state.checked?'Waiting for Google setup':
+    (Date.now()-Date.parse(state.checked)>1800000?'Check connection · ':'')+'Last check '+new Date(state.checked).toLocaleString();
+  box.innerHTML='<h2>Gmail inbox</h2><p>'+esc(status)+' · '+Math.round((state.used||0)/120000)+'% of 12 MB used</p>'+
+   '<button class="primary" id="rgStart">'+(state.enabled?'Replace connection':'Connect Gmail')+'</button> '+(state.enabled?'<button id="rgStop">Disconnect</button> ':'')+
+   '<button id="rgRefresh">Refresh</button><p class="muted">New inbox mail only. Use a dedicated billing Gmail account. Matches use company names and aliases, then customer names, sender addresses or invoice numbers. Review bills before adding them.</p>'+
+   '<button id="rgReview" '+(filter==='review'?'disabled':'')+'>Needs review ('+pending.length+')</button> <button id="rgAll" '+(filter==='all'?'disabled':'')+'>All mail ('+rows.length+')</button><div id="rgItems"></div>';
+  const $=id=>box.querySelector('#rg'+id);
+  $('Start').onclick=async()=>{
+   if(!confirm('This copies new inbox messages, including sender, subject, attachment names and up to 6,000 characters, to your private Remitford inbox. Google will request Gmail access. Any previous connection will stop. Continue?'))return;
+   try{
+    const result=await api('connect');
+    const dialog=document.createElement('dialog');
+    dialog.style.cssText='max-width:min(620px,90vw);border:0;border-radius:16px;padding:24px';
+    dialog.innerHTML='<h2>Connect your billing Gmail</h2><ol><li>Copy the private script below. Keep it private.</li><li>Open <a target="_blank" rel="noopener noreferrer" href="https://script.google.com/home/projects/create">a new Google script</a> under the billing account. Replace the sample code and save.</li><li>Run <b>startRemitford</b> and approve Google access. Return here and refresh.</li></ol><textarea readonly style="width:100%;height:120px"></textarea><p>Checks every 10 minutes. To stop the Google schedule, run stopRemitford in the same script.</p><button class="primary">Copy script</button> <button>Close</button>';
+    document.body.append(dialog);
+    const area=dialog.querySelector('textarea');
+    area.value=window.rfGTemplate(result.key);
+    dialog.querySelector('button').onclick=async e=>{const b=e.currentTarget;area.select();try{await navigator.clipboard.writeText(area.value);b.textContent='Copied'}catch{b.textContent='Press Ctrl+C'}};
+    dialog.querySelector('button:last-child').onclick=()=>dialog.close();
+    dialog.onclose=()=>{dialog.remove();sync()};dialog.showModal();
+   }catch(e){alert(e.message)}
+  };
+  $('Stop')?.addEventListener('click',async()=>{if(confirm('Block uploads and keep existing mail? Run stopRemitford in Google Apps Script to stop checks there too.'))try{await api('stop');sync()}catch(e){alert(e.message)}});
+  $('Refresh').onclick=()=>sync();
+  $('Review').onclick=()=>{page=0;filter='review';renderMail()};
+  $('All').onclick=()=>{page=0;filter='all';renderMail()};
+  const panel=$('Items');
+  if(!shown.length)panel.innerHTML='<p>No messages here yet.</p>';
+  for(const r of shown.slice(page*15,page*15+15)){
+   const el=document.createElement('details'),m=r.msg;
+   el.style.cssText='padding:14px 0;border-bottom:1px solid #dde6f2;overflow-wrap:anywhere';
+   el.innerHTML='<summary style="cursor:pointer">'+esc([r.st?.name,r.p?.customer||'Needs review',m.subject||m.from].filter(Boolean).join(' · '))+'</summary>'+message(m)+'<p><button>Assign customer</button> <button>Review invoice</button></p><div class="rgEdit"></div>';
+   panel.append(el);
+   const [assign,bill]=el.querySelectorAll('button'),edit=el.querySelector('.rgEdit');
+   assign.onclick=()=>{
+    edit.innerHTML='<input placeholder="Search customer or store"><select style="max-width:100%"></select><button>Save match</button>';
+    const input=edit.querySelector('input'),select=edit.querySelector('select');
+    input.oninput=()=>{select.replaceChildren(new Option('Choose customer',''));for(const g of groups){
+     const p=g[0],label=[db.stores.find(s=>s.id===p.storeId)?.name,p.customer,p.account].filter(Boolean).join(' · ');
+     if(label.toLowerCase().includes(input.value.toLowerCase()))select.add(new Option(label,p.id));
+    }};
+    input.oninput();
+    edit.querySelector('button').onclick=async()=>{if(!select.value)return;try{await api('assign',{seq:r.seq,row:select.value});list.find(x=>x.seq===r.seq).assigned=select.value;renderMail()}catch(e){alert(e.message)}};
+   };
+   bill.onclick=()=>{
+    const content=m.subject+'\n'+m.body;
+    const fields={customer:r.p?.customer||content.match(/(?:customer|bill to)\s*:\s*([^\n]+)/i)?.[1],invoice:content.match(/\binvoice\s*(?:number|no\.?|#|:)\s*[:#]?\s*([\w.-]*\d[\w.-]*)/i)?.[1],amount:content.match(/(?:amount due|balance due|total)\s*:?\s*\$?([\d,.]+)/i)?.[1],date:content.match(/invoice date\s*:?\s*(\d{4}-\d\d-\d\d)/i)?.[1],due:content.match(/due date\s*:?\s*(\d{4}-\d\d-\d\d)/i)?.[1],description:m.subject};
+    const ref='gmail-'+m.id;
+    if(db.payments.some(p=>p.rfInboundId===ref)){edit.textContent='Already imported';return}
+    edit.innerHTML='<form style="display:grid;gap:8px;max-width:440px"><select name="store" required><option value="">Choose manual store</option></select>'+Object.keys(fields).map(k=>'<label>'+esc(k)+' <input name="'+k+'" type="'+(['due','date'].includes(k)?'date':'text')+'" value="'+esc(fields[k]||'')+'"></label>').join('')+'<button class="primary">Confirm and add bill</button></form>';
+    const form=edit.querySelector('form');
+    for(const s of db.stores.filter(s=>s.rfClientMode!=='CONNECTED'))form.elements.store.add(new Option(s.name,s.id,false,s===r.st));
+    form.onsubmit=async e=>{
+     e.preventDefault();
+     const data=Object.fromEntries(new FormData(form)),st=db.stores.find(s=>String(s.id)===data.store);
+     try{
+      if(db.payments.some(p=>p.rfInboundId===ref))throw Error('Already imported');
+      rfAddInbound(st,data,ref);
+      const row=db.payments.find(p=>p.rfInboundId===ref).id;
+      try{await api('assign',{seq:r.seq,row});list.find(x=>x.seq===r.seq).assigned=String(row);alert('Bill saved')}catch{alert('Bill saved. Assign this email manually.')}
+      renderMail();
+     }catch(err){alert(err.message)}
+    };
+   };
+  }
+  for(const [label,delta] of [['Previous',-1],['Next',1]])if(page+delta>=0&&(page+delta)*15<shown.length){
+   const b=document.createElement('button');b.textContent=label;b.onclick=()=>{page+=delta;renderMail()};panel.append(b);
+  }
+ }
+ async function sync(){
+  if(busy)return;
+  busy=true;
+  try{
+   do{state=await api('list',{after:list[0]?.seq||0});list=state.items.concat(list)}while(state.items.length===100);
+   if(!host()?.querySelector('details[open]'))renderMail();
+  }catch(e){if(host())host().textContent='Gmail unavailable. '+e.message}
+  finally{busy=false}
+ }
+ window.rfGOpen=sync;
+ setInterval(()=>{if(host()&&!document.hidden)sync()},60000);
+})();
+
 rfInstallSimpleWorkspace();
 
 window.rfCloudAppReady=true;
