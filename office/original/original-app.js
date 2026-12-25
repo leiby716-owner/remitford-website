@@ -21,7 +21,7 @@ function navRender(){
  const nav=document.getElementById('nav');
  if(window.rfReadOnly){nav.innerHTML='';return}
 const main=[['dashboard','⌂ Home'],['stores','▤ Accounts'],['calls','◷ Follow-ups'],['payments','＄ Payments'],['connections','⇄ Client Connections']];
-const more=[['checks','✓ Checks & Payouts'],['settings','⚙ Backup & Import']];
+const more=[['checks','✓ Checks & Payouts']];
  const item=([p,l])=>'<button class="'+(page===p||(p==='connections'&&page==='email')?'active':'')+'" onclick="switchPage(\''+p+'\')">'+l+'</button>';
  nav.innerHTML='<div class="rf-nav-label">WORKSPACE</div>'+main.map(item).join('')+'<div class="rf-nav-label">MORE TOOLS</div><details class="rf-nav-more" '+(more.some(x=>x[0]===page)||page==='manageusers'?'open':'')+'><summary>More tools</summary>'+more.map(item).join('')+'<button onclick="switchPage(\'manageusers\')">Manage Users</button><button onclick="rfOneClickUpdate()">Software Update</button></details>';
 }
