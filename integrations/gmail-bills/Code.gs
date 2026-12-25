@@ -45,8 +45,8 @@ function remitfordImportBills(){
    const inferredCustomer=customer||(plainItemInvoice?customerFromFirstLine:null);
    const inferredCompany=company||(plainItemInvoice?subject.trim():null);
    const contactLine=lines.find(x=>inferredCustomer&&x.toLowerCase().includes(inferredCustomer.toLowerCase()))||"";
-   const phoneMatches=[...contactLine.matchAll(/(?:\\+?1[\\s.-]?)?\\(?([2-9]\\d{2})\\)?[\\s.-]?([2-9]\\d{2})[\\s.-]?(\\d{4})/g)].map(m=>m[1]+m[2]+m[3]);
-   const contactEmail=(contactLine.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i)||[])[0]||null;
+   const phoneMatches=[...contactLine.matchAll(/(?:\+?1[\s.-]?)?\(?([2-9]\d{2})\)?[\s.-]?([2-9]\d{2})[\s.-]?(\d{4})/g)].map(m=>m[1]+m[2]+m[3]);
+   const contactEmail=(contactLine.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)||[])[0]||null;
 
    const looksLikeBill=Boolean(plainItemInvoice || invoice || (customer && amountText) || documentAttachments.length || (invoiceTerms.test(content) && financialFields.test(content) && !obviousMarketing));
    if(looksLikeBill)candidates++;
