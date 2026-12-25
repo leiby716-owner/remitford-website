@@ -188,15 +188,12 @@ function printAccountDocument(title,subtitle,rows,footer,storeId){
   w.document.open();w.document.write(html);w.document.close();
 }
 function createPrintInvoice(id){
-  const rr=accountRows(id);if(!rr.length)return;
-  const p=rr[0],invoices=accountInvoices(rr).filter(x=>x.balance>0);
-  if(!invoices.length){alert('This customer has no outstanding invoice balances.');return;}
-  const total=invoices.reduce((a,x)=>a+x.balance,0);
-  const rows=`<div class="meta"><b>Bill To:</b> ${esc(p.customer)}<br>${esc(p.address||'')}<br>${esc(p.email||'')}<br><b>Account:</b> ${esc(p.account||'—')}<br><b>Invoice Date:</b> ${esc(today())}</div>
-  <table><thead><tr><th>Original Invoice #</th><th>Invoice Date</th><th class="r">Original Amount</th><th class="r">Payments Applied</th><th class="r">Balance Due</th></tr></thead><tbody>
-  ${invoices.map(x=>`<tr><td>${esc(x.invoice)}${x.rows.find(r=>r.lineItems&&r.lineItems.length)?'<div style="font-size:11px;margin-top:6px">'+x.rows.find(r=>r.lineItems&&r.lineItems.length).lineItems.map(item=>esc(item.description)+' · '+esc(item.quantity)+' × '+money(item.unitPrice)+' = '+money(item.total)).join('<br>')+'</div>':''}</td><td>${esc(x.invoiceDate)}</td><td class="r">${money(x.original)}</td><td class="r">${money(x.paid)}</td><td class="r">${money(x.balance)}</td></tr>`).join('')}
-  </tbody></table><div class="total">TOTAL AMOUNT DUE: ${money(total)}</div>`;
-  printAccountDocument('Consolidated Outstanding Invoice',`Customer: ${p.customer} · Store: ${stName(p.storeId)}`,rows,'This consolidated invoice summarizes all currently outstanding invoice balances. Payments marked pending, returned, failed, or voided are not treated as cleared.',p.storeId);
+ const rr=accountRows(id);if(!rr.length)return;
+ const inv=accountInvoices(rr);if(!inv.length)return alert('No invoices found.');
+ const choice=prompt('Enter invoice number to print:\n'+inv.map(v=>v.invoice+' — '+money(v.original)).join('\n'),inv.length===1?inv[0].invoice:'');
+ if(choice===null)return;const selected=inv.find(v=>String(v.invoice).trim()===choice.trim());
+ if(!selected)return alert('Invoice number not found.');
+ rfViewOneBill(selected.rows[0].id);
 }
 function createPrintStatement(id){
   const rr=accountRows(id);if(!rr.length)return;
@@ -799,7 +796,8 @@ function rfSendStatement(id,channel){
  const inv=accountInvoices(rr),company=stName(p.storeId)||'Company';
  const detail=inv.map(x=>'Invoice '+x.invoice+(x.invoiceDate?' ('+x.invoiceDate+')':'')+': original '+money(x.original)+', paid '+money(x.paid)+', balance '+money(x.balance)).join('\\n');
  const body='Hello '+(p.customer||'')+',\\n\\nHere is your account statement from '+company+'.\\n\\n'+detail+'\\n\\nTotal paid: '+money(inv.reduce((a,x)=>a+x.paid,0))+'\\nRemaining balance: '+money(accountBalance(rr))+'\\n\\nPlease let us know if you have any questions.\\n\\nThank you,\\n'+company;
- if(channel==='invoice'||channel==='email'){return rfComposeCompany(p.storeId,accountContactEmail(rr),'','',id,channel==='invoice'?'invoice':'statement');const to=accountContactEmail(rr);if(!to)return alert('Add the customer email address first.');window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Account statement - '+company)+'&body='+encodeURIComponent(body)}
+ if(channel==='invoice'){const invoices=accountInvoices(rr);const chosen=prompt('Which invoice should be emailed?\n'+invoices.map(x=>x.invoice+' — '+money(x.original)).join('\n'),invoices.length===1?invoices[0].invoice:'');if(chosen===null)return;const v=invoices.find(x=>String(x.invoice).trim()===chosen.trim());if(!v)return alert('Invoice not found.');const items=v.rows.find(x=>Array.isArray(x.lineItems)&&x.lineItems.length)?.lineItems||[];const message='Invoice '+v.invoice+' from '+company+'\n\n'+items.map(x=>x.description+' | '+(x.quantity||1)+' x '+money(x.unitPrice||0)+' = '+money(x.total||0)).join('\n')+'\n\nInvoice total: '+money(v.original)+'\nPaid: '+money(v.paid)+'\nBalance: '+money(v.balance);return rfComposeCompany(p.storeId,accountContactEmail(rr),'Invoice '+v.invoice+' - '+company,message)}
+ if(channel==='email'){return rfComposeCompany(p.storeId,accountContactEmail(rr),'','',id,channel==='invoice'?'invoice':'statement');const to=accountContactEmail(rr);if(!to)return alert('Add the customer email address first.');window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Account statement - '+company)+'&body='+encodeURIComponent(body)}
  else {return rfDraftMessage(id,'text');const phone=String(rr.find(x=>x.phone)?.phone||p.phone||'').replace(/[^0-9+]/g,'');if(!phone)return alert('Add the customer phone number first.');window.location.href='sms:'+phone+'?body='+encodeURIComponent(body)}
 }
 function rfEmailForAddress(address,storeId){
