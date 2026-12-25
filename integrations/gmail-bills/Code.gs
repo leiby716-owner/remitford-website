@@ -31,7 +31,12 @@ function remitfordImportBills(){
    const customer=(subject+"\n"+body).match(/(?:customer|debtor|account name)\s*[:\-]\s*([^\n\r]+)/i)?.[1]?.trim()||null;
    const invoice=(subject+"\n"+body).match(/(?:invoice\s*(?:no\.?|number|#))\s*[:#\-]?\s*([A-Za-z0-9-]+)/i)?.[1]||null;
    const amountText=(subject+"\n"+body).match(/(?:amount|balance|total)\s*[:\-]?\s*\$?([\d,]+(?:\.\d{2})?)/i)?.[1];
-   const looksLikeBill=Boolean(invoice || (customer && amountText) || attachments.some(a=>/\.(pdf|csv|xlsx?)$/i.test(a.getName())) || /\b(invoice|statement|bill|balance due)\b/i.test(subject));
+   const content=subject+"\n"+body;
+   const documentAttachments=attachments.filter(a=>/\.(pdf|csv|xlsx?|docx?)$/i.test(a.getName()) || /application\/(pdf|vnd\.openxmlformats-officedocument|ms-excel)/i.test(a.getContentType()));
+   const invoiceTerms=/\b(invoice|statement|bill(?:ing)?|balance due|amount due|payment due|outstanding balance|account receivable|total due|past due|remittance)\b/i;
+   const financialFields=/(?:\$\s*[\d,]+(?:\.\d{2})?|\b(?:USD|total|balance|amount)\s*[:\-]?\s*[\d,]+(?:\.\d{2})?)/i;
+   const obviousMarketing=/\b(unsubscribe|special offer|discount code|shop now|limited.time offer)\b/i.test(content);
+   const looksLikeBill=Boolean(invoice || (customer && amountText) || documentAttachments.length || (invoiceTerms.test(content) && financialFields.test(content) && !obviousMarketing));
    if(!looksLikeBill)continue;
    candidates++;
    const payload={gmail_message_id:m.getId(),inbox_address:account,sender_address:m.getFrom(),subject,received_at:m.getDate().toISOString(),company_name:company,customer_name:customer,invoice_number:invoice,invoice_amount:amountText?Number(amountText.replace(/,/g,"")):null,attachment_metadata:attachments.map(a=>({name:a.getName(),mimeType:a.getContentType()}))};
