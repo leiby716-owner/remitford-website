@@ -41,7 +41,7 @@ function remitfordImportBills(){
    const itemTotal=itemLines.reduce((sum,match)=>sum+Math.round(Number(match[2].replace(/,/g,""))*100),0)/100;
    const plainItemInvoice=itemLines.length>=1 && itemTotal>0 && !obviousMarketing;
    const firstLine=lines[0]||"";
-   const customerFromFirstLine=firstLine.match(/^([A-Za-z][A-Za-z .'-]{2,65}?)\\s+(?=(?:\\+?1[\\s.-]?)?\\(?\\d{3}\\)?[\\s.-]?\\d{3}[\\s.-]?\\d{4})/)?.[1]?.trim()||null;
+   const customerFromFirstLine=firstLine.match(/^([A-Za-z][A-Za-z .'-]{2,65}?)\s+(?=(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})/)?.[1]?.trim()||null;
    const inferredCustomer=customer||(plainItemInvoice?customerFromFirstLine:null);
    const inferredCompany=company||(plainItemInvoice?subject.trim():null);
    const looksLikeBill=Boolean(plainItemInvoice || invoice || (customer && amountText) || documentAttachments.length || (invoiceTerms.test(content) && financialFields.test(content) && !obviousMarketing));
