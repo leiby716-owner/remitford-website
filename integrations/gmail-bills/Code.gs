@@ -36,10 +36,16 @@ function remitfordImportBills(){
    const invoiceTerms=/\b(invoice|statement|bill(?:ing)?|balance due|amount due|payment due|outstanding balance|account receivable|total due|past due|remittance)\b/i;
    const financialFields=/(?:\$\s*[\d,]+(?:\.\d{2})?|\b(?:USD|total|balance|amount)\s*[:\-]?\s*[\d,]+(?:\.\d{2})?)/i;
    const obviousMarketing=/\b(unsubscribe|special offer|discount code|shop now|limited.time offer)\b/i.test(content);
-   const looksLikeBill=Boolean(invoice || (customer && amountText) || documentAttachments.length || (invoiceTerms.test(content) && financialFields.test(content) && !obviousMarketing));
+   const lines=body.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+   const itemLines=lines.map(line=>line.match(/^(.{2,120}?)\s+(?:\$\s*)?([\d,]+\.\d{2})\s*$/)).filter(Boolean);
+   const itemTotal=itemLines.reduce((sum,match)=>sum+Math.round(Number(match[2].replace(/,/g,""))*100),0)/100;
+   const plainItemInvoice=itemLines.length>=2 && itemTotal>0 && !obviousMarketing;
+   const inferredCustomer=customer||(plainItemInvoice?lines.slice(-3).find(line=>/^[\p{L}][\p{L}.' -]{2,70}\s+(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}$/u.test(line))?.replace(/\s+(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}$/,"").trim()||null:null);
+   const inferredCompany=company||(plainItemInvoice?subject.trim():null);
+   const looksLikeBill=Boolean(plainItemInvoice || invoice || (customer && amountText) || documentAttachments.length || (invoiceTerms.test(content) && financialFields.test(content) && !obviousMarketing));
    if(!looksLikeBill)continue;
    candidates++;
-   const payload={gmail_message_id:m.getId(),inbox_address:account,sender_address:m.getFrom(),subject,received_at:m.getDate().toISOString(),company_name:company,customer_name:customer,invoice_number:invoice,invoice_amount:amountText?Number(amountText.replace(/,/g,"")):null,attachment_metadata:attachments.map(a=>({name:a.getName(),mimeType:a.getContentType()}))};
+   const payload={gmail_message_id:m.getId(),inbox_address:account,sender_address:m.getFrom(),subject,received_at:m.getDate().toISOString(),company_name:inferredCompany,customer_name:inferredCustomer,invoice_number:invoice,invoice_amount:amountText?Number(amountText.replace(/,/g,"")):(plainItemInvoice?itemTotal:null),attachment_metadata:[...attachments.map(a=>({name:a.getName(),mimeType:a.getContentType()})),...itemLines.slice(0,40).map(m=>({description:m[1].trim(),amount:Number(m[2].replace(/,/g,""))}))]};
    const response=UrlFetchApp.fetch(REMITFORD_INTAKE_URL,{method:"post",contentType:"application/json",headers:{"x-remitford-import-token":token},payload:JSON.stringify(payload),muteHttpExceptions:true});
    if(response.getResponseCode()>=300)throw Error("Bill import failed: HTTP "+response.getResponseCode()+"; subject: "+subject);
    let result={};try{result=JSON.parse(response.getContentText());}catch(e){}
