@@ -1295,7 +1295,7 @@ if(window.rfReadOnly){
 function rfMailbox(st){
  const p=String(st?.rfEmailProvider||st?.rfEmail?.provider||'').toLowerCase();
  const email=String(st?.rfEmailAddress||st?.rfEmail?.address||'').trim();
- const url=p.includes('gmail')||p.includes('google')?'https://mail.google.com/':p.includes('microsoft')?'https://outlook.office.com/mail/':p.includes('outlook')||p.includes('hotmail')?'https://outlook.live.com/mail/':p.includes('ionos')?'https://mail.ionos.com/':p.includes('yahoo')?'https://mail.yahoo.com/':'';
+ const url=p.includes('gmail')||p.includes('google')?'https://mail.google.com/mail/u/'+encodeURIComponent(email||'0')+'/':p.includes('microsoft')?'https://outlook.office.com/mail/':p.includes('outlook')||p.includes('hotmail')?'https://outlook.live.com/mail/':p.includes('ionos')?'https://mail.ionos.com/':p.includes('yahoo')?'https://mail.yahoo.com/':'';
  return {email,url,provider:st?.rfEmailProvider||st?.rfEmail?.provider||''};
 }
 function rfOpenMailbox(st){
@@ -1580,7 +1580,7 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  for(const k of ['draft','send','download','share','pdf'])$(k).onclick=()=>run(k);
  show('share',!!navigator.canShare?.({files:[new File(['test'],'test.pdf',{type:'application/pdf'})]}));
  configure();if(kind!=='none')fill();document.body.append(d);d.showModal();
- rfMailRequest({action:'status'}).then(x=>{if(!x.connected||!x.senders?.length){note('Direct sending needs a verified sender and Brevo connection. Print and download are available.');return;}senders=x.senders;$('direct').add(new Option('Choose sender',''));for(const item of senders)$('direct').add(new Option(item.email,item.email));$('direct').value=senders.find(x=>x.email.toLowerCase()===rfMailbox(current()).email.toLowerCase())?.email||'';show('directBox',true);$('send').parentNode.insertBefore($('send'),$('draft'));show('send',true)}).catch(()=>{});
+ rfMailRequest({action:'status'}).then(x=>{if(!x.connected||!x.senders?.length){note('Open draft to send from the company email in Gmail or Outlook. Check the From address before sending. Direct sending is optional and needs a verified delivery service.');return;}senders=x.senders;$('direct').add(new Option('Choose sender',''));for(const item of senders)$('direct').add(new Option(item.email,item.email));$('direct').value=senders.find(x=>x.email.toLowerCase()===rfMailbox(current()).email.toLowerCase())?.email||'';show('directBox',true);$('send').parentNode.insertBefore($('send'),$('draft'));show('send',true)}).catch(()=>{});
 };
 
 function rfNumber(v){let s=String(v||'').replace(/\s*(?:ext\.?|x|#)\s*\d+\s*$/i,'').replace(/\D/g,'');return s.length===10?'+1'+s:s.length===11&&s.startsWith('1')?'+'+s:''}
