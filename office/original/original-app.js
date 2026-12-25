@@ -1835,13 +1835,13 @@ function rfGMatch(item,groups){
   if(page*15>=shown.length)page=0;
   const status=!state.enabled?'Disconnected':!state.checked?'Waiting for Google setup':
     (Date.now()-Date.parse(state.checked)>1800000?'Check connection · ':'')+'Last check '+new Date(state.checked).toLocaleString();
-  box.innerHTML='<h2>Shared billing inbox</h2><p>One Gmail address receives bills for all companies. Customer email addresses stay separate.</p><p>'+esc(status)+' · '+Math.round((state.used||0)/120000)+'% of 12 MB used</p>'+
+  box.innerHTML='<h2>Shared billing inbox</h2><strong>'+esc(state.billing_address||'')+'</strong><p>One Gmail address receives bills for all companies. Customer email addresses stay separate.</p><p>'+esc(status)+' · '+Math.round((state.used||0)/120000)+'% of 12 MB used</p>'+
    '<button class="primary" id="rgStart">'+(state.enabled&&state.checked?'Replace connection':'Connect billing Gmail')+'</button> '+(state.enabled?'<button id="rgStop">Disconnect</button> ':'')+
    '<button id="rgRefresh">Refresh</button><p class="muted">After setup, new mail arrives every 10 minutes. Put the company in the subject or first lines. Remitford prepares bills from the message text using customer names and invoice numbers. Review before posting. Attachments stay in Gmail.</p>'+
    '<button id="rgReview" '+(filter==='review'?'disabled':'')+'>Needs review ('+pending.length+')</button> <button id="rgAll" '+(filter==='all'?'disabled':'')+'>All mail ('+rows.length+')</button><div id="rgItems"></div>';
   const $=id=>box.querySelector('#rg'+id);
   $('Start').onclick=async()=>{
-   const inbox=prompt('Enter the one dedicated Gmail address that receives bills for all companies.')?.trim().toLowerCase();
+   const inbox=state.billing_address||prompt('Enter the one dedicated Gmail address that receives bills for all companies.')?.trim().toLowerCase();
    if(!inbox)return;
    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(inbox))return alert('Enter a valid email address.');
    if(!confirm('This copies new inbox messages, including sender, subject, attachment names and up to 6,000 characters, to your private Remitford inbox. Google will request Gmail access. Any previous connection will stop. Continue?'))return;
