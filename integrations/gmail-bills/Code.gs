@@ -39,8 +39,10 @@ function remitfordImportBills(){
    const lines=body.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
    const itemLines=lines.map(line=>line.match(/^(.{2,120}?)\s+(?:\$\s*)?([\d,]+\.\d{2})\s*$/)).filter(Boolean);
    const itemTotal=itemLines.reduce((sum,match)=>sum+Math.round(Number(match[2].replace(/,/g,""))*100),0)/100;
-   const plainItemInvoice=itemLines.length>=2 && itemTotal>0 && !obviousMarketing;
-   const inferredCustomer=customer||(plainItemInvoice?lines.slice(-3).find(line=>/^[\p{L}][\p{L}.' -]{2,70}\s+(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}$/u.test(line))?.replace(/\s+(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}$/,"").trim()||null:null);
+   const plainItemInvoice=itemLines.length>=1 && itemTotal>0 && !obviousMarketing;
+   const firstLine=lines[0]||"";
+   const customerFromFirstLine=firstLine.match(/^([A-Za-z][A-Za-z .'-]{2,65}?)\\s+(?=(?:\\+?1[\\s.-]?)?\\(?\\d{3}\\)?[\\s.-]?\\d{3}[\\s.-]?\\d{4})/)?.[1]?.trim()||null;
+   const inferredCustomer=customer||(plainItemInvoice?customerFromFirstLine:null);
    const inferredCompany=company||(plainItemInvoice?subject.trim():null);
    const looksLikeBill=Boolean(plainItemInvoice || invoice || (customer && amountText) || documentAttachments.length || (invoiceTerms.test(content) && financialFields.test(content) && !obviousMarketing));
    if(looksLikeBill)candidates++;
