@@ -10,7 +10,16 @@ function remitfordImportBills(){
  if(!token || token.length<32) throw Error("Configure the import token in Script Properties first.");
  const account=Session.getEffectiveUser().getEmail().toLowerCase();
  if(account!=="collectpeak3221@gmail.com")throw Error("Run only as collectpeak3221@gmail.com");
- const messages=GmailApp.search("in:anywhere -in:trash -in:spam newer_than:30d",0,50).flatMap(t=>t.getMessages());
+ const messages=[];
+ const query="in:inbox -in:trash -in:spam newer_than:7d";
+ for(let offset=0;offset<500;offset+=50){
+   const threads=GmailApp.search(query,offset,50);
+   if(!threads.length)break;
+   for(const thread of threads)for(const message of thread.getMessages()){
+     if(message.getDate().getTime()>=Date.now()-7*86400000)messages.push(message);
+   }
+   if(threads.length<50)break;
+ }
  for(const m of messages){
    if(m.isDraft())continue;
    const attachments=m.getAttachments({includeInlineImages:false});
@@ -20,6 +29,8 @@ function remitfordImportBills(){
    const customer=(subject+"\n"+body).match(/(?:customer|debtor|account name)\s*[:\-]\s*([^\n\r]+)/i)?.[1]?.trim()||null;
    const invoice=(subject+"\n"+body).match(/(?:invoice\s*(?:no\.?|number|#))\s*[:#\-]?\s*([A-Za-z0-9-]+)/i)?.[1]||null;
    const amountText=(subject+"\n"+body).match(/(?:amount|balance|total)\s*[:\-]?\s*\$?([\d,]+(?:\.\d{2})?)/i)?.[1];
+   const looksLikeBill=Boolean(invoice || (customer && amountText) || attachments.some(a=>/\.(pdf|csv|xlsx?)$/i.test(a.getName())) || /\b(invoice|statement|bill|balance due)\b/i.test(subject));
+   if(!looksLikeBill)continue;
    const payload={gmail_message_id:m.getId(),inbox_address:account,sender_address:m.getFrom(),subject,received_at:m.getDate().toISOString(),company_name:company,customer_name:customer,invoice_number:invoice,invoice_amount:amountText?Number(amountText.replace(/,/g,"")):null,attachment_metadata:attachments.map(a=>({name:a.getName(),mimeType:a.getContentType()}))};
    const response=UrlFetchApp.fetch(REMITFORD_INTAKE_URL,{method:"post",contentType:"application/json",headers:{"x-remitford-import-token":token},payload:JSON.stringify(payload),muteHttpExceptions:true});
    if(response.getResponseCode()>=300)throw Error("Bill import failed: HTTP "+response.getResponseCode());
