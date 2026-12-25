@@ -11,17 +11,19 @@ function remitfordImportBills(){
  const account=Session.getEffectiveUser().getEmail().toLowerCase();
  if(account!=="collectpeak3221@gmail.com")throw Error("Run only as collectpeak3221@gmail.com");
  const messages=[];
- const query="in:inbox -in:trash -in:spam newer_than:7d";
- for(let offset=0;offset<500;offset+=50){
+ const query="in:anywhere -in:trash -in:spam newer_than:30d";
+ for(let offset=0;offset<1000;offset+=50){
    const threads=GmailApp.search(query,offset,50);
    if(!threads.length)break;
    for(const thread of threads)for(const message of thread.getMessages()){
-     if(message.getDate().getTime()>=Date.now()-7*86400000)messages.push(message);
+     if(message.getDate().getTime()>=Date.now()-30*86400000)messages.push(message);
    }
    if(threads.length<50)break;
  }
+ let examined=0,candidates=0,posted=0,review=0,duplicates=0;
  for(const m of messages){
    if(m.isDraft())continue;
+   examined++;
    const attachments=m.getAttachments({includeInlineImages:false});
    const body=m.getPlainBody().slice(0,12000);
    const subject=m.getSubject();
@@ -31,8 +33,15 @@ function remitfordImportBills(){
    const amountText=(subject+"\n"+body).match(/(?:amount|balance|total)\s*[:\-]?\s*\$?([\d,]+(?:\.\d{2})?)/i)?.[1];
    const looksLikeBill=Boolean(invoice || (customer && amountText) || attachments.some(a=>/\.(pdf|csv|xlsx?)$/i.test(a.getName())) || /\b(invoice|statement|bill|balance due)\b/i.test(subject));
    if(!looksLikeBill)continue;
+   candidates++;
    const payload={gmail_message_id:m.getId(),inbox_address:account,sender_address:m.getFrom(),subject,received_at:m.getDate().toISOString(),company_name:company,customer_name:customer,invoice_number:invoice,invoice_amount:amountText?Number(amountText.replace(/,/g,"")):null,attachment_metadata:attachments.map(a=>({name:a.getName(),mimeType:a.getContentType()}))};
    const response=UrlFetchApp.fetch(REMITFORD_INTAKE_URL,{method:"post",contentType:"application/json",headers:{"x-remitford-import-token":token},payload:JSON.stringify(payload),muteHttpExceptions:true});
-   if(response.getResponseCode()>=300)throw Error("Bill import failed: HTTP "+response.getResponseCode());
+   if(response.getResponseCode()>=300)throw Error("Bill import failed: HTTP "+response.getResponseCode()+"; subject: "+subject);
+   let result={};try{result=JSON.parse(response.getContentText());}catch(e){}
+   if(result.status==="imported")posted++;
+   else if(result.status==="duplicate")duplicates++;
+   else review++;
+   console.log("Invoice candidate: "+subject+" => "+(result.status||"unknown")+(result.reason?" ("+result.reason+")":""));
  }
+ console.log("Remitford scan complete: "+examined+" messages checked; "+candidates+" invoice candidates; "+posted+" imported; "+review+" pending review; "+duplicates+" duplicates.");
 }
