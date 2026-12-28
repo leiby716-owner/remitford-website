@@ -1429,16 +1429,17 @@ function rfStoreEmailSettings(sid){
  const panel=document.createElement('div');panel.className='modal';panel.style.cssText='width:min(700px,95vw);max-height:90vh;overflow:auto';
  const provider=document.createElement('select');for(const v of ['Gmail','Google Workspace','Microsoft 365','Outlook / Hotmail','IONOS','Other IMAP/SMTP'])provider.add(new Option(v,v));provider.value=st.rfEmailProvider||'IONOS';
  const h=document.createElement('h2');h.textContent='Company communications — '+st.name;
- const hint=document.createElement('p');hint.className='muted';hint.textContent='Set each company’s sending email and Google Voice number once. Bills arrive separately in the shared billing inbox.';
+ const hint=document.createElement('p');hint.className='muted';hint.textContent='Choose shared or company-specific communication accounts once. Incoming bills use the separate billing inbox.';
  const address=document.createElement('input');address.type='email';address.placeholder='company@example.com';address.value=st.rfEmailAddress||'';
 
 
  const routing=document.createElement('textarea');routing.rows=3;routing.placeholder='Other company names used in bill subjects, one per line';routing.value=st.rfEmailRouting||'';
 
  const add=(label,control)=>{const l=document.createElement('label');l.style.cssText='display:block;margin:12px 0 5px;font-weight:600';l.textContent=label;panel.append(l,control)};
- panel.append(h,hint);add('Email provider',provider);add('Company email address',address);
+ panel.append(h,hint);const mailMode=document.createElement('select');mailMode.add(new Option('Use shared email','SHARED'));mailMode.add(new Option('Use this company’s own email','STORE'));mailMode.value=st.rfEmailMode==='SHARED'?'SHARED':st.rfEmailMode==='STORE'||st.rfEmailAddress?'STORE':'SHARED';add('Email account',mailMode);
+ const emailWrap=document.createElement('div');emailWrap.style.cssText='padding:12px;background:#f1f6fb;border-radius:8px';const mailLink=document.createElement('input');mailLink.type='url';mailLink.placeholder='Paste the webmail address from your browser';mailLink.value=rfSavedMailLink(sid);const mailOpen=document.createElement('button');mailOpen.type='button';mailOpen.className='light';mailOpen.textContent='Open webmail to set up';mailOpen.onclick=()=>window.open(rfMailHome(provider.value),'_blank','noopener');const ml=document.createElement('label');ml.textContent='Webmail account link';const mp=document.createElement('label');mp.textContent='Email provider';const ma=document.createElement('label');ma.textContent='Sender address (optional, for verified direct delivery)';const mn=document.createElement('p');mn.textContent='Sign into the desired mailbox, then copy its browser address. Gmail must show the correct account number in the URL. Outlook and IONOS use their signed-in session; check the From address.';emailWrap.append(mp,provider,ml,mailLink,mailOpen,ma,address,mn);panel.append(emailWrap);const sharedSetup=document.createElement('button');sharedSetup.type='button';sharedSetup.className='light';sharedSetup.textContent='Set up shared email';sharedSetup.onclick=()=>rfSharedEmailSetup();panel.append(sharedSetup);const showEmail=()=>{emailWrap.hidden=mailMode.value!=='STORE';sharedSetup.hidden=mailMode.value!=='SHARED'};mailMode.onchange=showEmail;showEmail();
 
- add('Company names for matching incoming bills',routing);
+ add('Optional alternate names for incoming bills',routing);
  const voiceMode=document.createElement('select');voiceMode.add(new Option('Use shared Google Voice','SHARED'));voiceMode.add(new Option('Use this company’s own Google Voice','STORE'));voiceMode.value=st.rfVoiceMode==='STORE'?'STORE':'SHARED';add('Google Voice account',voiceMode);
  const voiceWrap=document.createElement('div');voiceWrap.style.cssText='padding:12px;background:#f1f6fb;border-radius:8px';const voiceNumber=document.createElement('input');voiceNumber.type='tel';voiceNumber.placeholder='Company Google Voice number';voiceNumber.value=st.rfVoiceNumber||'';const voiceLink=document.createElement('input');voiceLink.type='url';voiceLink.placeholder='https://voice.google.com/u/…/settings';let oldSlot='';try{oldSlot=localStorage.getItem('rf.storeVoice.slot.v1.'+sid)||'';}catch{}if(/^\d{1,3}$/.test(oldSlot))voiceLink.value='https://voice.google.com/u/'+oldSlot+'/settings';const vnote=document.createElement('p');vnote.textContent='Sign into the company’s Google Voice account, verify its number, and copy its settings URL into the field. This browser remembers the account. On another computer, verify the Google sign-in once.';const openVoice=document.createElement('button');openVoice.type='button';openVoice.className='light';openVoice.textContent='Open Google Voice settings';openVoice.onclick=()=>window.open('https://voice.google.com/settings','_blank','noopener');const vl=document.createElement('label');vl.textContent='Company’s sending number';const ll=document.createElement('label');ll.textContent='Voice settings link';voiceWrap.append(vl,voiceNumber,ll,voiceLink,openVoice,vnote);panel.append(voiceWrap);const updateVoice=()=>voiceWrap.hidden=voiceMode.value!=='STORE';voiceMode.onchange=updateVoice;updateVoice();
  const saveBtn=document.createElement('button');saveBtn.type='button';saveBtn.className='primary';saveBtn.textContent='Save communication settings';saveBtn.style.cssText='position:relative;z-index:2;pointer-events:auto;min-height:44px;margin:12px 8px 0 0';
@@ -1449,13 +1450,15 @@ function rfStoreEmailSettings(sid){
    if(email&&!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)){feedback.textContent='Please enter a valid company email address.';address.focus();return}
    const original=store(sid);if(!original){feedback.textContent='Company not found. Close this window and reopen it.';return}
    const separate=voiceMode.value==='STORE',own=separate?rfVoiceRecipient(voiceNumber.value):'',slot=separate?rfSlot(voiceLink.value.trim()):'';if(separate&&(!own||!slot)){feedback.textContent='Enter the correct company Voice number and settings link.';return;}if(separate&&!confirm('Use the Google Voice account showing '+own+' for '+original.name+'?'))return;
-   const keys=['rfEmailProvider','rfEmailAddress','rfEmailRouting','rfVoiceMode','rfVoiceNumber'];
+   const mailOwn=mailMode.value==='STORE',cleanMailLink=mailOwn&&mailLink.value.trim()?rfNormalizeMailLink(mailLink.value,provider.value):'';if(mailOwn&&mailLink.value.trim()&&!cleanMailLink){feedback.textContent='Use a valid address from the selected webmail provider.';return}
+ if(mailOwn&&!cleanMailLink){feedback.textContent='Open webmail and copy its account link first.';return}
+ const keys=['rfEmailProvider','rfEmailAddress','rfEmailRouting','rfVoiceMode','rfVoiceNumber','rfEmailMode'];
    const previous=keys.map(k=>original[k]);
-   const values=[provider.value,email,routing.value.trim(),voiceMode.value,own];
+   const values=[provider.value,email,routing.value.trim(),voiceMode.value,own,mailMode.value];
    keys.forEach((k,i)=>original[k]=values[i]);
    try{
      if(!save()){keys.forEach((k,i)=>original[k]=previous[i]);feedback.textContent='Could not save. Check the error message and try again.';return}
-     try{if(separate)localStorage.setItem('rf.storeVoice.slot.v1.'+sid,slot);else localStorage.removeItem('rf.storeVoice.slot.v1.'+sid)}catch{feedback.textContent='Company preferences saved, but browser Voice account storage is unavailable.';return;}
+     try{if(mailOwn)localStorage.setItem('rf.mail.link.v1.'+sid,cleanMailLink);else localStorage.removeItem('rf.mail.link.v1.'+sid);if(separate)localStorage.setItem('rf.storeVoice.slot.v1.'+sid,slot);else localStorage.removeItem('rf.storeVoice.slot.v1.'+sid)}catch{feedback.textContent='Company preferences saved, but browser account-link storage is unavailable.';return;}
      feedback.textContent='Company communications saved.';
      saveBtn.textContent='Saved';
      setTimeout(()=>{if(bg.isConnected){bg.remove();render()}},700);
@@ -1467,7 +1470,7 @@ function rfStoreEmailSettings(sid){
 function rfViewConnections(){
  setHeader('Client Connections','Email, shared Google Voice and client portals.','');
  const rows=db.stores.flatMap(st=>(st.rfConnections||[]).map((c,i)=>({st,c,i})));
- return '<section class="card"><h2>Company email</h2><p>Each store uses its own saved email address. Open a prepared draft in Gmail or Outlook; direct delivery is optional.</p><div class="tools"><button class="primary" onclick="switchPage(\'email\')">Email &amp; company settings</button><button class="light" onclick="rfComposeCompany()">New email</button></div></section>'+
+ return '<section class="card"><h2>Company email</h2><p>Choose shared email or a saved company webmail account. Open a prepared draft; verified direct delivery is optional.</p><div class="tools"><button class="primary" onclick="switchPage(\'email\')">Email &amp; company settings</button><button class="light" onclick="rfSharedEmailSetup()">Set up shared email</button><button class="light" onclick="rfComposeCompany()">New email</button></div></section>'+
  '<section class="card"><h2>Google Voice by company</h2><p>Shared default: '+rfLine+'. Set a separate number for any company that needs it.</p>'+db.stores.map(st=>'<div class="tools"><b>'+esc(st.name)+'</b><span>'+esc(rfVoiceExpected(st.id)||'Not set')+'</span><button class="light mini" onclick="rfStoreEmailSettings(\''+esc(st.id)+'\')">Company settings</button></div>').join('')+'<div class="tools"><button class="primary" onclick="window.rfSetupVoice()">'+(rfVoiceBase()?'Change Voice account':'Set up Google Voice')+'</button>'+(rfVoiceBase()?'<button class="light" onclick="window.rfConfirmVoiceCall()">Open Google Voice</button>':'')+'</div></section>'+
  '<details class="card"><summary>Client portals and integrations</summary><p>Portal links do not automatically synchronize.</p><div class="tools"><select id="rfConnectionStore">'+db.stores.map(st=>'<option value="'+esc(st.id)+'">'+esc(st.name)+'</option>').join('')+'</select><button class="light" onclick="rfEditConnection()">Add portal</button><button class="light" onclick="rfConnectionsStoreSetup()">Store billing settings</button></div>'+
  rows.map(({st,c,i})=>'<div class="tools"><span>'+esc(st.name)+' · '+esc(c.label||c.provider||'Portal')+'</span><button class="light mini" onclick="rfOpenConnection(\''+esc(st.id)+'\','+i+')">Open</button><button class="light mini" onclick="rfEditConnection(\''+esc(st.id)+'\','+i+')">Edit</button></div>').join('')+'</details>'+
@@ -1588,16 +1591,35 @@ if(window.rfReadOnly){
 
 
 /* Remitford streamlined daily workspace — no changes to account storage or access. */
+function rfMailHome(provider){
+ const p=String(provider||'').toLowerCase();return /gmail|google/.test(p)?'https://mail.google.com/mail/':p.includes('microsoft')?'https://outlook.office.com/mail/':/outlook|hotmail/.test(p)?'https://outlook.live.com/mail/':p.includes('ionos')?'https://mail.ionos.com/':'';
+}
+function rfNormalizeMailLink(raw,provider){
+ const home=rfMailHome(provider),v=String(raw||'').trim(),host=home.split('/')[2];
+ if(!home||!v.startsWith('https://'+host+'/')||/[\s\\]/.test(v))return '';
+ if(host==='mail.google.com'){const slot=v.match(/^https:\/\/mail\.google\.com\/mail\/u\/(\d{1,3})(?:[\/?#]|$)/)?.[1];return slot!==undefined?'https://mail.google.com/mail/u/'+slot+'/':''}
+ return home;
+}
+function rfSavedMailLink(sid){try{return localStorage.getItem('rf.mail.link.v1.'+sid)||''}catch{return ''}}
+function rfSharedMail(){try{const v=JSON.parse(localStorage.getItem('rf.mail.shared.v1')||'{}');return {provider:v.provider||'',email:v.email||'',url:rfNormalizeMailLink(v.url,v.provider)}}catch{return {provider:'',email:'',url:''}}}
+function rfSharedEmailSetup(){
+ if(window.rfReadOnly||!window.rfMailOwner)return;const d=document.createElement('dialog');d.style.cssText='width:min(560px,90vw);padding:22px;border:1px solid #afc4d8;border-radius:14px';const box=rfSharedMail();const h=document.createElement('h2');h.textContent='Shared email account';const p=document.createElement('select');for(const v of ['Gmail','Google Workspace','Microsoft 365','Outlook / Hotmail','IONOS'])p.add(new Option(v,v));p.value=box.provider||'Gmail';
+ const link=document.createElement('input');link.type='url';link.placeholder='Paste your webmail account link';link.value=box.url;const address=document.createElement('input');address.type='email';address.placeholder='Optional verified sender address';address.value=box.email;const info=document.createElement('p');info.textContent='Open webmail, sign into the shared sending account, and copy its address. Gmail links must include /mail/u/ followed by the account number. Do not use the incoming-bills inbox unless it is also your intended sender.';
+ const open=document.createElement('button');open.textContent='Open webmail';open.onclick=()=>window.open(rfMailHome(p.value),'_blank','noopener');const saveButton=document.createElement('button');saveButton.className='primary';saveButton.textContent='Save shared email';const close=document.createElement('button');close.textContent='Close';close.onclick=()=>d.remove();const status=document.createElement('p');status.setAttribute('role','status');
+ for(const [label,el] of [['Email provider',p],['Webmail account link',link],['Sender address (optional)',address]]){const l=document.createElement('label');l.textContent=label;l.style.cssText='display:block;margin:10px 0 4px';el.style.cssText='width:100%;box-sizing:border-box;padding:9px';if(!d.children.length)d.append(h,info);d.append(l,el)}
+ saveButton.onclick=()=>{const url=rfNormalizeMailLink(link.value,p.value);if(!url){status.textContent='Copy the actual signed-in webmail account URL.';return}if(address.value&&!address.checkValidity()){status.textContent='Enter a valid email address or leave it blank.';return}try{localStorage.setItem('rf.mail.shared.v1',JSON.stringify({provider:p.value,url,email:address.value.trim()}));d.remove();render()}catch{status.textContent='Browser storage unavailable.'}};d.append(open,saveButton,close,status);document.body.append(d);d.showModal();
+}
 function rfMailbox(st){
- const p=String(st?.rfEmailProvider||st?.rfEmail?.provider||'').toLowerCase();
- const email=String(st?.rfEmailAddress||st?.rfEmail?.address||'').trim();
- const url=p.includes('gmail')||p.includes('google')?'https://mail.google.com/mail/u/'+encodeURIComponent(email||'0')+'/':p.includes('microsoft')?'https://outlook.office.com/mail/':p.includes('outlook')||p.includes('hotmail')?'https://outlook.live.com/mail/':p.includes('ionos')?'https://mail.ionos.com/':p.includes('yahoo')?'https://mail.yahoo.com/':'';
- return {email,url,provider:st?.rfEmailProvider||st?.rfEmail?.provider||''};
+ const provider=st?.rfEmailProvider||st?.rfEmail?.provider||'',email=String(st?.rfEmailAddress||st?.rfEmail?.address||'').trim();
+ const shared=st?.rfEmailMode==='SHARED'||(!st?.rfEmailMode&&!email);
+ if(shared)return {...rfSharedMail(),shared:true};
+ const saved=rfNormalizeMailLink(rfSavedMailLink(st?.id),provider);
+ return {email,provider,url:saved,shared:false};
 }
 function rfOpenMailbox(st){
  if(window.rfReadOnly)return;
  const box=rfMailbox(st);
- if(!box.url){rfStoreEmailSettings(st.id);return}
+ if(!box.url){if(box.shared)rfSharedEmailSetup();else rfStoreEmailSettings(st.id);return}
  window.open(box.url,'_blank','noopener,noreferrer');
 }
 function rfDraftTarget(st){
@@ -1608,10 +1630,10 @@ function rfDraftTarget(st){
  if(/ionos/.test(p))return 'IONOS';
  return 'Mail app';
 }
-function rfDraftURL(target,to,subject,body,from){
+function rfDraftURL(target,to,subject,body,from,mailLink){
  const enc=encodeURIComponent;
  const args='to='+enc(to)+'&subject='+enc(subject)+'&body='+enc(body);
- if(target==='Gmail')return 'https://mail.google.com/mail/'+(from?'u/'+enc(from)+'/':'')+'?view=cm&fs=1&'+(from?'authuser='+enc(from)+'&':'')+'to='+enc(to)+'&su='+enc(subject)+'&body='+enc(body);
+ if(target==='Gmail')return (rfNormalizeMailLink(mailLink,'Gmail')||'https://mail.google.com/mail/')+'?view=cm&fs=1&'+(from?'authuser='+enc(from)+'&':'')+'to='+enc(to)+'&su='+enc(subject)+'&body='+enc(body);
  if(target==='Microsoft 365'||target==='Outlook')return 'https://'+(target==='Outlook'?'outlook.live.com':'outlook.office.com')+'/mail/deeplink/compose?'+args+(from?'&login_hint='+enc(from):'');
  if(target==='IONOS')return 'https://mail.ionos.com/';
  return 'mailto:'+enc(to).replace('%40','@')+'?subject='+enc(subject)+'&body='+enc(body.replace(/\r?\n/g,'\r\n'));
@@ -1621,7 +1643,7 @@ function rfLaunchDraft(target,st,to,subject,body,note){
  to=to.trim();
  if(!/^[^\s@,;<>]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(to)||/[\r\n]/.test(subject)){note.textContent='Enter one email address and a single-line subject.';return}
  const from=rfMailbox(st).email;
- const url=rfDraftURL(target,to,subject,body,from);
+ const url=rfDraftURL(target,to,subject,body,from,rfMailbox(st).url);
  note.textContent='Check the From address'+(from?' ('+from+')':'')+' and click Send in your mailbox. Nothing was sent by Remitford.';
  if(target==='Mail app')window.location.href=url;
  else window.open(url,'_blank','noopener,noreferrer');
@@ -1653,8 +1675,8 @@ function rfEmailCenter(){
  const host=document.getElementById('rfMailboxes');for(const st of db.stores){
   const box=rfMailbox(st),card=document.createElement('div');card.className='rf-mailbox-card';
   const title=document.createElement('h3');title.textContent=st.name;
-  const info=document.createElement('p');info.className='muted rf-mail-mark';info.textContent=box.email||'Email address not set';
-  const status=document.createElement('small');status.textContent=box.url?'Webmail access · Not synchronized':'Choose email provider';
+  const info=document.createElement('p');info.className='muted rf-mail-mark';info.textContent=(box.shared?'Shared email':'Company email')+(box.email?' · '+box.email:'');
+  const status=document.createElement('small');status.textContent=box.url?'Webmail ready in this browser':'Set up the webmail account link';
   const buttons=document.createElement('div');buttons.className='tools';
   const read=document.createElement('button');read.className='primary';read.textContent=box.url?'Open webmail':'Set up email';read.onclick=()=>rfOpenMailbox(st);
   const write=document.createElement('button');write.className='light';write.textContent='New email';write.onclick=()=>rfComposeCompany(st.id);
@@ -1779,10 +1801,10 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  function configure(){
  const st=current();auto.checked=!simpleAccount&&!!st?.rfAutoEmailBills&&st.rfClientMode!=='CONNECTED';auto.disabled=simpleAccount||!st||st.rfClientMode==='CONNECTED';
  $('state').textContent=auto.disabled?(st?'· Connected store, read only':'· Choose a company'):auto.checked?'· ON':'· OFF';
- $('target').value=rfDraftTarget(st);customer.replaceChildren(new Option('Choose customer',''));
+ $('target').value=rfDraftTarget(st);$('target').disabled=true;customer.replaceChildren(new Option('Choose customer',''));
  for(const g of accountGroups(db.payments.filter(x=>x.storeId===company.value)).values())customer.add(new Option(g[0].customer+' · '+(g[0].account||accountContactEmail(g)||''),g[0].id));
  if(customerId){const r=accountRows(customerId);if(r[0]?.storeId===company.value)customer.value=r[0].id}
- const box=rfMailbox(st);$('direct').value=senders.find(x=>x.email.toLowerCase()===box.email.toLowerCase())?.email||'';
+ const box=rfMailbox(st);$('direct').value=senders.find(x=>x.email.toLowerCase()===box.email.toLowerCase())?.email||'';show('directBox',!!$('direct').value);show('send',!!$('direct').value);
  loadBills();display();
  }
  function loadBills(){inv.replaceChildren(new Option('Choose invoice',''));const rr=group();if(!rr.length)return;
@@ -1836,7 +1858,7 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  for(const key of ['name','amount','number','due','desc'])$(key).onchange=()=>{if(type.value==='new')fill();display()};
  d.oninput=()=>{if(!pending)display()};
  function lock(on){for(const el of d.querySelectorAll('input,textarea,select,button'))if(!['exit','confirmSent','cancelSent','pdf','download','copy'].includes(el.id))el.disabled=on;
- if(!on){auto.disabled=simpleAccount||!current()||current().rfClientMode==='CONNECTED';if(simpleAccount)company.disabled=true}}
+ if(!on){auto.disabled=simpleAccount||!current()||current().rfClientMode==='CONNECTED';$('target').disabled=true;if(simpleAccount)company.disabled=true}}
  function close(){if(busy||pending&&!confirm('Close without saving the pending invoice?'))return;d.remove();if(accepted)render()}
  $('exit').onclick=close;d.oncancel=e=>{e.preventDefault();close()};
  function finalize(){
@@ -1854,10 +1876,10 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  const st=current(),rr=source(),p=preview?null:plan(),addr=val('to').trim(),sub=val('subject'),msg=val('body'),target=val('target');
  if(!preview){
  if(!addr||!$('to').checkValidity()||!/^[^\s@,;<>]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(addr)||!sub.trim()||!msg.trim())throw Error('Complete To, Subject and Message.');
- if(action==='send'&&rfMailbox(st).email&&rfMailbox(st).email.toLowerCase()!==val('direct').toLowerCase())throw Error('Choose the verified sender for this store.');if(action==='send'&&!val('direct'))throw Error('Choose the verified sender first.');
+ if(action==='send'&&(!rfMailbox(st).email||rfMailbox(st).email.toLowerCase()!==val('direct').toLowerCase()))throw Error('Choose the verified sender for this store.');if(action==='send'&&!val('direct'))throw Error('Choose the verified sender first.');
  if(!p&&action==='send'&&!confirm('Send '+(type.value==='none'?'email':type.value+' PDF')+' from '+val('direct')+' to '+addr+' for '+st.name+'?'))return; if(p&&!confirm((p.existing?'Add invoice to ':'Create account and invoice for ')+p.row.customer+' · '+money(p.row.owed)+' at '+st.name+' after sending?'))return;
  }
- if(action==='pdf'||action==='draft'&&target!=='Mail app'){win=window.open('about:blank','_blank');if(!win)throw Error('Allow pop-ups for Remitford and try again.');win.opener=null}
+ if(action==='draft'&&!rfMailbox(st).url)throw Error('Set up the shared or company webmail account link in Client Connections first.');if(action==='pdf'||action==='draft'&&target!=='Mail app'){win=window.open('about:blank','_blank');if(!win)throw Error('Allow pop-ups for Remitford and try again.');win.opener=null}
  const pdf=rr.length&&type.value!=='none'?await rfLetter(st,rr,type.value==='statement'):null;
  if(pdf&&action!=='send'){
  const file=new File([Uint8Array.from(atob(pdf.content),x=>x.charCodeAt(0))],pdf.name,{type:'application/pdf'});
@@ -1871,7 +1893,7 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  if(!result?.accepted)throw Error('Send not confirmed. Check your mail service before retrying.');
  accepted=true;note('Email accepted for delivery.');const ev={id:result.messageId||uid(),type:'Outgoing email',date:new Date().toISOString(),status:'Accepted',to:addr,text:sub+'\n'+msg+(pdf?'\n'+pdf.name:'')};if(p){p.row.rfEvents=[ev];pending=p;finalize()}else{const links=[...accountGroups(db.payments.filter(x=>x.storeId===st.id)).values()].filter(g=>g.some(x=>String(x.email||'').toLowerCase()===addr.toLowerCase()));const anchor=type.value==='new'?null:group()[0]||(links.length===1?links[0][0]:null);if(anchor&&!rfRecordEvent(anchor,ev))note('Email accepted. History not saved. Do not resend.')}return
  }
- if(action==='draft'){const url=rfDraftURL(target,addr,sub,msg,rfMailbox(st).email);if(win)win.location.replace(url);else window.location.href=url}
+ if(action==='draft'){const box=rfMailbox(st);const url=rfDraftURL(target,addr,sub,msg,box.email,box.url);if(win)win.location.replace(url);else window.location.href=url}
  note((target==='IONOS'&&action==='draft'?'IONOS webmail opened: use Copy message, then paste into the correct mailbox. ':action==='share'?'Check the recipient in your mail app. ':pdf?'Attach '+pdf.name+' in the draft. ':'')+'Check the sender · Direct send stays in Office.'+(p?' Then return here and confirm sending.':''));
  if(p){pending=p;show('confirmSent',true);show('cancelSent',true)}
  }catch(e){if(win&&!win.closed)win.close();note(e.message||'Unable to prepare email.')}
@@ -1880,7 +1902,7 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  for(const k of ['draft','send','download','share','pdf'])$(k).onclick=()=>run(k);
  show('share',!!navigator.canShare?.({files:[new File(['test'],'test.pdf',{type:'application/pdf'})]}));
  configure();if(kind!=='none')fill();document.body.append(d);d.showModal();
- rfMailRequest({action:'status'}).then(x=>{if(!x.connected||!x.senders?.length){note('Open draft to send from the company email in Gmail or Outlook. Check the From address before sending. Direct sending is optional and needs a verified delivery service.');return;}senders=x.senders;$('direct').add(new Option('Choose sender',''));for(const item of senders)$('direct').add(new Option(item.email,item.email));$('direct').value=senders.find(x=>x.email.toLowerCase()===rfMailbox(current()).email.toLowerCase())?.email||'';show('directBox',true);$('send').parentNode.insertBefore($('send'),$('draft'));show('send',true)}).catch(()=>{});
+ rfMailRequest({action:'status'}).then(x=>{if(!x.connected||!x.senders?.length){note('Open draft to send from the company email in Gmail or Outlook. Check the From address before sending. Direct sending is optional and needs a verified delivery service.');return;}senders=x.senders;$('direct').add(new Option('Choose sender',''));for(const item of senders)$('direct').add(new Option(item.email,item.email));$('direct').value=senders.find(x=>x.email.toLowerCase()===rfMailbox(current()).email.toLowerCase())?.email||'';show('directBox',!!$('direct').value);$('send').parentNode.insertBefore($('send'),$('draft'));show('send',!!$('direct').value)}).catch(()=>{});
 };
 
 function rfNumber(v){let s=String(v||'').replace(/\s*(?:ext\.?|x|#)\s*\d+\s*$/i,'').replace(/\D/g,'');return s.length===10?'+1'+s:s.length===11&&s.startsWith('1')?'+'+s:''}
