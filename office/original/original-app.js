@@ -508,7 +508,7 @@ function rfCollectorCard(rr){
  return '<div class="card"><strong>KVM Collector</strong> '+(k.open!==k.accepted?' · Review balance difference. Office amount kept.':Math.round(b?.balance*100)!==k.open?' · Office and Collector differ.':'')+'<div class="rf-summary-grid">'+lines.filter(a=>a[1]).map(([label,value])=>'<div><small>'+esc(label)+'</small><b>'+esc(value)+'</b></div>').join('')+'</div><details><summary>Collector balance changes</summary>'+log+'</details></div>';
 }
 
-function rfCollectorCall(id,home=false){const p=accountRows(id)[0];if(!p)return;const number=home?p.phone2:p.phone;if(!number)return alert('No phone number saved.');if(typeof window.rfConfirmVoiceCall==='function')return window.rfConfirmVoiceCall(number,p.storeId);window.open('tel:'+String(number).replace(/[^+0-9]/g,''),'_blank');}
+function rfCollectorCall(id,home=false){const p=accountRows(id)[0];if(!p)return;const number=home?p.phone2:p.phone;if(!number)return alert('No phone number saved.');if(typeof window.rfConfirmVoiceCall==='function')return window.rfConfirmVoiceCall(number,p.storeId,id);window.open('tel:'+String(number).replace(/[^+0-9]/g,''),'_blank');}
 function rfCollectorText(id,home=false){const p=accountRows(id)[0];if(!p)return;const number=home?p.phone2:p.phone;if(!number)return alert('No phone number saved.');return rfDraftMessage(id,'text',number);}
 function rfCollectorSaveCall(id){
  const rr=accountRows(id);if(!rr.length)return;
@@ -707,30 +707,75 @@ function rfMountUsers(root){
 
 (()=>{
 const rx=/(?<![\w\d])(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}(?![\w\d])/g;
-function decorate(){for(const root of document.querySelectorAll('#app,.modalbg.show,.rf-account-dialog')){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const nodes=[];while(w.nextNode())nodes.push(w.currentNode);for(const n of nodes){const e=n.parentElement;if(!e||e.closest('#rfVPanel,#rfVHistory,.rf-call-processed,a,button,input,textarea,select,script,style,.receipt,.rf-fixed-call,[contenteditable]'))continue;const t=n.nodeValue;const matches=[...t.matchAll(rx)];if(!matches.length)continue;const cell=e.closest('td');const header=cell?.closest('table')?.querySelectorAll('thead th, tr:first-child th')[cell.cellIndex];const context=(e.parentElement?.textContent||'').slice(0,250);if(!/phone|telephone|mobile|cell|whatsapp/i.test((header?.textContent||'')+' '+context)&&!/^\s*(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}\s*$/.test(t))continue;if(n.nextSibling?.classList?.contains('rf-fixed-call'))continue;let f=document.createDocumentFragment(),pos=0;for(const m of matches){let end=m.index+m[0].length;f.append(document.createTextNode(t.slice(pos,end)));let digits=m[0].replace(/\D/g,'');if(digits.length===10)digits='1'+digits;const a=document.createElement('a');a.className='rf-fixed-call';a.href='https://voice.google.com/u/0/calls?a=nc,'+encodeURIComponent('+'+digits);a.target='_self';a.textContent='☎ Call';a.title='Call '+m[0]+(window.rfMailOwner?' using Twilio':' using Google Voice');a.addEventListener('click',ev=>ev.stopPropagation());f.append(a);pos=end;}f.append(document.createTextNode(t.slice(pos)));const wrap=document.createElement('span');wrap.className='rf-call-processed';wrap.append(f);n.replaceWith(wrap);}}}
+function decorate(){for(const root of document.querySelectorAll('#app,.modalbg.show,.rf-account-dialog')){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const nodes=[];while(w.nextNode())nodes.push(w.currentNode);for(const n of nodes){const e=n.parentElement;if(!e||e.closest('#rfVPanel,#rfVHistory,.rf-call-processed,a,button,input,textarea,select,script,style,.receipt,.rf-fixed-call,[contenteditable]'))continue;const t=n.nodeValue;const matches=[...t.matchAll(rx)];if(!matches.length)continue;const cell=e.closest('td');const header=cell?.closest('table')?.querySelectorAll('thead th, tr:first-child th')[cell.cellIndex];const context=(e.parentElement?.textContent||'').slice(0,250);if(!/phone|telephone|mobile|cell|whatsapp/i.test((header?.textContent||'')+' '+context)&&!/^\s*(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}\s*$/.test(t))continue;if(n.nextSibling?.classList?.contains('rf-fixed-call'))continue;let f=document.createDocumentFragment(),pos=0;for(const m of matches){let end=m.index+m[0].length;f.append(document.createTextNode(t.slice(pos,end)));let digits=m[0].replace(/\D/g,'');if(digits.length===10)digits='1'+digits;const a=document.createElement('a');a.className='rf-fixed-call';a.href='#';a.dataset.rfDial='+'+digits;a.target='_self';a.textContent='☎ Call';a.title='Call '+m[0]+' using Google Voice';a.addEventListener('click',ev=>ev.stopPropagation());f.append(a);pos=end;}f.append(document.createTextNode(t.slice(pos)));const wrap=document.createElement('span');wrap.className='rf-call-processed';wrap.append(f);n.replaceWith(wrap);}}}
 let pending=false;const schedule=()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;decorate()})}};new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});schedule();
 window.rfOneClickUpdate=()=>{if(document.getElementById('rfDirectUpdate'))return;const d=document.createElement('dialog');d.id='rfDirectUpdate';d.style.cssText='border:1px solid #ccd6e0;border-radius:12px;padding:24px;width:min(520px,90vw);color:#142c44';d.innerHTML='<h2>Software Update</h2><p>Select a trusted Remitford HTML update directly from Downloads.</p><input type="file" accept=".html" id="rfDirectFile"><p id="rfDirectStatus" role="status"></p><button class="primary" id="rfDirectInstall">Install update</button> <button class="light" id="rfDirectClose">Close</button>';document.body.append(d);d.addEventListener('close',()=>d.remove());d.querySelector('#rfDirectClose').onclick=()=>d.close();d.querySelector('#rfDirectInstall').onclick=async()=>{const f=d.querySelector('input').files[0],msg=d.querySelector('#rfDirectStatus'),b=d.querySelector('#rfDirectInstall');if(!f||f.size>12000000){msg.textContent='Choose a compatible HTML file under 12 MB.';return}if(!confirm('Close other editing sessions before installing. Continue?'))return;b.disabled=true;try{const content=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(f)});throw Error('Online software updates are managed centrally.');const r={ok:false},x={};if(!r.ok)throw Error(x.error||'Update failed');location.reload()}catch(e){msg.textContent=e.message;b.disabled=false}};d.showModal()};
 })();;
 
+const rfLine='(347) 709-1521';
+function rfSlot(url){
+ try{
+  const u=new URL(url);
+  if(u.origin!=='https://voice.google.com'||u.username||u.password)return '';
+  return u.pathname.match(/^\/u\/(\d{1,3})(?:\/|$)/)?.[1]||'';
+ }catch{return ''}
+}
+function rfVoiceBase(){
+ let slot='';
+ try{slot=localStorage.getItem('rf.sharedVoice.slot.v1')}catch{}
+ return /^\d{1,3}$/.test(slot)?'https://voice.google.com/u/'+slot:'';
+}
+function rfVoiceMatch(number,sid){
+ const groups=[...accountGroups(db.payments).values()].filter(g=>!sid||String(g[0].storeId)===String(sid));
+ return rfVIndex(groups).resolve({phone:rfVNumber(number)})?.[0];
+}
 (()=>{
-function voicePicker(number='',preferredStore=''){
- const d=dialog(number?'Confirm call':'Open Google Voice');const mode=document.createElement('p');mode.textContent='Google Voice uses one dedicated side window. Keep Remitford open.';d.append(mode);const sel=control(d,'Company','select');
- sel.add(new Option('Select company',''));for(const st of db.stores)sel.add(new Option(st.name,st.id));
- const digits=number.replace(/\D/g,'');const norm=x=>String(x||'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
- const ids=[...new Set(db.payments.filter(x=>Object.entries(x).some(([k,v])=>/phone|mobile|cell/i.test(k)&&norm(v)===norm(digits)&&digits)).map(x=>String(x.storeId)))];
- if(preferredStore&&db.stores.some(st=>String(st.id)===String(preferredStore)))sel.value=String(preferredStore);else if(ids.length===1)sel.value=ids[0];else if(db.stores.length===1)sel.value=String(db.stores[0].id);
- const account=document.createElement('select');for(let i=0;i<10;i++)account.add(new Option('Google account '+(i+1),String(i)));
- if(sel.value){sel.parentElement.style.display='none'}const note=document.createElement('p');d.append(note);function load(){const cfg=db.stores.find(s=>String(s.id)===sel.value)?.rfVoice;account.value=String(cfg?.index??0);note.textContent=(number?'Call '+number+'. ':'')+(cfg?.number?'Expected outgoing number: '+cfg.number+'. ':'')+'Verify the outgoing account in Google Voice.'}sel.onchange=()=>{load()};load();
- button(d,number?'Yes, Call':'Open Google Voice',()=>{if(!sel.value)return alert('This phone number belongs to more than one company or has no matching customer. Select the company first.');const url='https://voice.google.com/u/'+account.value+'/calls'+(number?'?a=nc,'+encodeURIComponent('+'+digits):'');const w=window.rfVoiceWindow(url);if(w){w.focus();const match=rfVIndex([...accountGroups(db.payments).values()]).resolve({phone:rfVNumber(number)})?.[0];if(match&&String(match.storeId)===String(sel.value))rfCommunicationLog(match.id,'Call window opened',number,'','Call not confirmed');d.close()}else alert('Allow pop-ups for Remitford.')});button(d,'No / Close',()=>d.close());d.showModal();
+function setupVoice(next){
+ const d=dialog('Shared Google Voice');
+ const info=document.createElement('p');
+ info.textContent='Choose the Google account showing '+rfLine+' in Voice settings. Copy its address from the browser and paste it below. This choice applies to all stores in this browser. Repeat if your Google sign-ins change.';
+ d.append(info);
+ button(d,'Open Voice settings',()=>window.open('https://voice.google.com/settings','_blank','noopener'));
+ const field=control(d,'Voice settings link');
+ field.placeholder='https://voice.google.com/u/…/settings';
+ button(d,'Use this account',()=>{
+  const slot=rfSlot(field.value.trim());
+  if(!slot)return alert('Paste the Google Voice address containing /u/ and the account number.');
+  if(!confirm('Does this Google Voice account show '+rfLine+'?'))return;
+  try{localStorage.setItem('rf.sharedVoice.slot.v1',slot)}catch{return alert('Allow browser storage to remember the Voice account.')}
+  d.close();if(typeof next==='function')next();else if(page==='connections')render();
+ });
+ button(d,'Cancel',()=>d.close());d.showModal();
+}
+window.rfSetupVoice=setupVoice;
+function voicePicker(number='',preferredStore='',id=''){
+ if(window.rfReadOnly)return;
+ const phone=rfVoiceRecipient(number);
+ if(number&&!phone)return alert('Check the customer phone number.');
+ if(!rfVoiceBase())return setupVoice(()=>voicePicker(number,preferredStore,id));
+ if(!phone)return window.rfVoiceWindow(rfVoiceBase()+'/calls');
+ const d=dialog('Call '+phone);
+ const note=document.createElement('p');note.textContent='Check that Google Voice shows '+rfLine+' before calling.';d.append(note);
+ button(d,'Open call',()=>{
+  const base=rfVoiceBase();if(!base)return alert('Choose your Voice account again.');
+  const w=window.rfVoiceWindow(base+'/calls?a=nc,'+encodeURIComponent(phone));
+  if(!w)return alert('Allow pop-ups for Remitford.');
+  d.close();
+  const target=id||rfVoiceMatch(phone,preferredStore)?.id;
+  if(target)rfCommunicationLog(target,'Call window opened',phone,'','Call not confirmed');
+  else alert('No unique customer match. This call was not logged.');
+ });
+ button(d,'Change account',()=>{d.close();setupVoice(()=>voicePicker(number,preferredStore,id))});
+ button(d,'Cancel',()=>d.close());d.showModal();
 }
 window.rfConfirmVoiceCall=voicePicker;
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://voice.google.com/"]');if(!a)return;e.preventDefault();e.stopImmediatePropagation();const n=new URL(a.href).searchParams.get('a')?.split(',')[1];voicePicker(n||'')},true);
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-rf-dial]');if(!a)return;e.preventDefault();e.stopImmediatePropagation();const n=a.dataset.rfDial;voicePicker(n||'')},true);
 const valid=x=>/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x||'');
 function dialog(title){let d=document.createElement('dialog');d.className='rf-mail-dialog';let h=document.createElement('h2');h.textContent=title;d.append(h);document.body.append(d);d.addEventListener('close',()=>d.remove());return d}
 function control(d,label,type='input'){let l=document.createElement('label');l.textContent=label;let x=document.createElement(type);l.append(x);d.append(l);return x}
 function button(d,label,fn){let b=document.createElement('button');b.className='light';b.type='button';b.textContent=label;b.onclick=fn;d.append(b);return b}
 const mailConnections=new Map();
-window.rfCompanyEmailSettings=()=>{let d=dialog('Company phone & email settings'),sel=control(d,'Company','select');for(let s of db.stores)sel.add(new Option(s.name,s.id));let vi=control(d,'Google Voice account','select');for(let i=0;i<10;i++)vi.add(new Option('Google account '+(i+1),String(i)));let vn=control(d,'Google Voice number (optional)');vn.type='tel';button(d,'Save phone settings',()=>{let st=store(sel.value);if(!st)return;let old=st.rfVoice;st.rfVoice={index:Number(vi.value),number:vn.value.trim()};if(!save()){st.rfVoice=old;return}alert('Phone settings saved. Verify the account in Google Voice.');});let addr=control(d,'Outgoing email address');addr.type='email';let provider=control(d,'Email provider','select');for(let v of ['Gmail / Google Workspace','Microsoft Outlook / Microsoft 365','Other / custom SMTP'])provider.add(new Option(v,v));let host=control(d,'SMTP server'),port=control(d,'SMTP port','select');port.add(new Option('587 — STARTTLS','587'));port.add(new Option('465 — TLS','465'));let user=control(d,'SMTP username'),pw=control(d,'App password');pw.type='password';pw.autocomplete='off';let note=document.createElement('p');note.textContent='Connection is remembered in this open Remitford page only. Passwords are not saved to records.';d.append(note);function defaults(){host.value=provider.value.startsWith('Gmail')?'smtp.gmail.com':provider.value.startsWith('Microsoft')?'smtp.office365.com':'';user.value=addr.value}function load(){let s=store(sel.value),c=mailConnections.get(sel.value);vi.value=String(s?.rfVoice?.index??0);vn.value=s?.rfVoice?.number||'';addr.value=s?.rfEmail?.address||s?.email||'';provider.value=s?.rfEmail?.provider||'Gmail / Google Workspace';defaults();if(c){host.value=c.host;port.value=c.port;user.value=c.username}pw.value=''}sel.onchange=load;provider.onchange=defaults;addr.onchange=()=>{user.value=addr.value};load();button(d,'Save connection',()=>{let s=store(sel.value);if(!s||!valid(addr.value.trim())||!host.value.trim()||!user.value.trim()||!pw.value)return alert('Complete the authorized email connection.');let old=s.rfEmail;s.rfEmail={address:addr.value.trim(),provider:provider.value};if(!save()){s.rfEmail=old;return}mailConnections.set(sel.value,{address:s.rfEmail.address,host:host.value.trim(),port:port.value,username:user.value.trim(),password:pw.value});pw.value='';d.close();render();alert('Connection settings saved for this open page. Actual delivery is checked when sending.')});button(d,'Close',()=>d.close());d.showModal()};
+window.rfCompanyEmailSettings=()=>{let d=dialog('Company phone & email settings'),sel=control(d,'Company','select');for(let s of db.stores)sel.add(new Option(s.name,s.id));let addr=control(d,'Outgoing email address');addr.type='email';let provider=control(d,'Email provider','select');for(let v of ['Gmail / Google Workspace','Microsoft Outlook / Microsoft 365','Other / custom SMTP'])provider.add(new Option(v,v));let host=control(d,'SMTP server'),port=control(d,'SMTP port','select');port.add(new Option('587 — STARTTLS','587'));port.add(new Option('465 — TLS','465'));let user=control(d,'SMTP username'),pw=control(d,'App password');pw.type='password';pw.autocomplete='off';let note=document.createElement('p');note.textContent='Connection is remembered in this open Remitford page only. Passwords are not saved to records.';d.append(note);function defaults(){host.value=provider.value.startsWith('Gmail')?'smtp.gmail.com':provider.value.startsWith('Microsoft')?'smtp.office365.com':'';user.value=addr.value}function load(){let s=store(sel.value),c=mailConnections.get(sel.value);addr.value=s?.rfEmail?.address||s?.email||'';provider.value=s?.rfEmail?.provider||'Gmail / Google Workspace';defaults();if(c){host.value=c.host;port.value=c.port;user.value=c.username}pw.value=''}sel.onchange=load;provider.onchange=defaults;addr.onchange=()=>{user.value=addr.value};load();button(d,'Save connection',()=>{let s=store(sel.value);if(!s||!valid(addr.value.trim())||!host.value.trim()||!user.value.trim()||!pw.value)return alert('Complete the authorized email connection.');let old=s.rfEmail;s.rfEmail={address:addr.value.trim(),provider:provider.value};if(!save()){s.rfEmail=old;return}mailConnections.set(sel.value,{address:s.rfEmail.address,host:host.value.trim(),port:port.value,username:user.value.trim(),password:pw.value});pw.value='';d.close();render();alert('Connection settings saved for this open page. Actual delivery is checked when sending.')});button(d,'Close',()=>d.close());d.showModal()};
 window.rfComposeCompany=(sid,to='',subject='',body='')=>{let d=dialog('Send email'),sel=control(d,'Sending company','select');for(let s of db.stores)sel.add(new Option(s.name,s.id));if(sid!=null)sel.value=String(sid);else if(db.stores.length!==1)sel.selectedIndex=-1;let from=control(d,'From');from.readOnly=true;let recipient=control(d,'To');recipient.type='email';recipient.value=to||'';let sub=control(d,'Subject');sub.value=subject;let msg=control(d,'Message','textarea');msg.rows=8;msg.value=body;function load(){from.value=store(sel.value)?.rfEmail?.address||'Not configured'}sel.onchange=load;load();let note=document.createElement('p');d.append(note);let send=button(d,'Send email',async()=>{let cfg=store(sel.value)?.rfEmail,c=mailConnections.get(sel.value);if(!cfg||!c||c.address!==cfg.address){note.textContent='Set up this company connection in Company Email first.';return}if(!valid(recipient.value.trim()))return alert('Enter a valid recipient.');send.disabled=true;try{throw Error('Direct email delivery is not configured for the online server.');let r={ok:false},x={};if(!r.ok)throw Error(x.error||'Send failed');alert('Accepted by mail server from '+x.sender);d.close()}catch(e){note.textContent=e.message;send.disabled=false}});button(d,'Close',()=>d.close());d.showModal()};
 
 let queued=false;function decorate(){queued=false;for(let root of document.querySelectorAll('#app,.modalbg.show,.rf-account-dialog')){let w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);for(let n of nodes){let p=n.parentElement;if(!p||p.closest('a,button,input,textarea,select,script,style,.receipt,.rf-mail-mark'))continue;let t=n.nodeValue,rx=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,matches=[...t.matchAll(rx)];if(!matches.length)continue;let wrap=document.createElement('span');wrap.className='rf-mail-mark';let pos=0;for(let m of matches){let end=m.index+m[0].length;wrap.append(document.createTextNode(t.slice(pos,end)));let b=document.createElement('button');b.type='button';b.className='rf-email-link';b.textContent='Email';b.onclick=e=>{e.stopPropagation();let candidates=[...new Set(db.payments.filter(x=>[x.email,x.owner1Email,x.owner2Email].some(v=>String(v||'').toLowerCase()===m[0].toLowerCase())).map(x=>String(x.storeId)))];rfEmailForAddress(m[0],candidates.length===1?candidates[0]:null)};wrap.append(b);pos=end}wrap.append(document.createTextNode(t.slice(pos)));n.replaceWith(wrap)}}}function schedule(){if(!queued){queued=true;requestAnimationFrame(decorate)}}new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});navRender();schedule();
@@ -743,7 +788,7 @@ let queued=false;function decorate(){queued=false;for(let root of document.query
  navRender=function(){previousNav();const nav=document.getElementById('nav');if(!nav)return;for(const b of [...nav.querySelectorAll('button')])if(settingLabels.has(b.textContent.trim()))b.remove();const b=document.createElement('button');b.textContent='Settings';b.className=['settings','manageusers','updates'].includes(page)?'active':'';b.onclick=()=>switchPage('settings');nav.append(b);};
  function fold(title){const d=document.createElement('details');d.className='card clean-fold';const h=document.createElement('summary');h.textContent=title;d.append(h);return d;}
  function action(root,label,fn){const b=document.createElement('button');b.type='button';b.className='light';b.textContent=label;b.onclick=fn;root.append(b);}
- render=function(){previousRender();if(page!=='settings')return;const app=document.getElementById('app');if(!app)return;
+ render=function(){previousRender();if(page!=='settings')return;const app=document.getElementById('app');if(!app)return;const original=[...app.children];
  document.getElementById('pageTitle').textContent='Settings';document.getElementById('subtitle').textContent='Manage all Remitford settings in one place.';document.getElementById('topactions').replaceChildren();
 
  const users=fold('Users & Permissions');const root=document.createElement('div');users.append(root);let mounted=false;users.addEventListener('toggle',()=>{if(users.open&&!mounted){mounted=true;try{rfMountUsers(root)}catch(e){root.textContent=e.message;mounted=false;}}});
@@ -755,8 +800,8 @@ let queued=false;function decorate(){queued=false;for(let root of document.query
 ;
 (()=>{
 const norm=x=>String(x||'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
-function compose(number){const d=document.createElement('dialog');d.className='rf-mail-dialog';const h=document.createElement('h2');h.textContent='Send text';d.append(h);const mode=document.createElement('p');mode.textContent='Google Voice uses one dedicated side window. Keep Remitford open.';d.append(mode);function field(label,tag){const l=document.createElement('label');l.textContent=label;const e=document.createElement(tag);l.append(e);d.append(l);return e}const company=field('Sending company','select');company.add(new Option('Select company',''));for(const st of db.stores)company.add(new Option(st.name,st.id));const ids=[...new Set(db.payments.filter(x=>Object.entries(x).some(([k,v])=>/phone|mobile|cell/i.test(k)&&norm(v)===norm(number))).map(x=>String(x.storeId)))];if(ids.length===1)company.value=ids[0];else if(db.stores.length===1)company.value=String(db.stores[0].id);const to=field('To','input');to.value=number;to.readOnly=true;const msg=field('Message','textarea');msg.rows=5;const language=field('Language','select');language.add(new Option('English','en'));language.add(new Option('American Yiddish · אידיש','yi'));const updateTemplate=()=>{const st=db.stores.find(x=>String(x.id)===company.value);const name=st?.name||'the company';msg.value=language.value==='yi'?'א גוטן, דאס איז '+name+'. ביטע פארבינדט זיך מיט אונז וועגן אייער קאנטע. א דאנק.':'Hello, this is '+name+'. Please contact us regarding your account. Thank you.';msg.dir=language.value==='yi'?'rtl':'ltr'};language.onchange=updateTemplate;company.addEventListener('change',updateTemplate);updateTemplate();const note=document.createElement('p');d.append(note);function load(){const c=db.stores.find(s=>String(s.id)===company.value)?.rfVoice;note.textContent=c?.number?'Expected sending number: '+c.number:'Verify your sending number in Google Voice.'}company.onchange=load;load();function btn(label,fn){const b=document.createElement('button');b.type='button';b.className='light';b.textContent=label;b.onclick=fn;d.append(b)}btn('Copy & open Google Voice',async()=>{if(!company.value)return alert('Select company.');const c=db.stores.find(s=>String(s.id)===company.value)?.rfVoice;await rfCopyAndOpenVoice(msg,number,c?.index??0,note,d)});btn('Close',()=>d.close());document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal()}
-let pending=false;function decorate(){pending=false;for(const a of document.querySelectorAll('a[href^="https://voice.google.com/"]')){if(a.dataset.rfTextAdded)continue;const n=new URL(a.href).searchParams.get('a')?.split(',')[1];if(!n||norm(n).length!==10)continue;a.dataset.rfTextAdded='1';const b=document.createElement('button');b.type='button';b.className='light rf-text-link';b.style.cssText='font-size:11px;padding:3px 6px;margin-left:4px';b.textContent='Text';b.onclick=e=>{e.preventDefault();e.stopPropagation();const match=db.payments.find(p=>Object.entries(p).some(([k,v])=>/phone|mobile|cell/i.test(k)&&norm(v)===norm(n)));if(window.rfMailOwner&&!match)return rfOfficePhone('',n);if(match)rfDraftMessage(match.id,'text',n);else compose(n)};a.after(b)}}function schedule(){if(!pending){pending=true;requestAnimationFrame(decorate)}}new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});schedule();})();;
+function compose(number){const d=document.createElement('dialog');d.className='rf-mail-dialog';const h=document.createElement('h2');h.textContent='Send text';d.append(h);const mode=document.createElement('p');mode.textContent='Google Voice uses one dedicated side window. Keep Remitford open.';d.append(mode);function field(label,tag){const l=document.createElement('label');l.textContent=label;const e=document.createElement(tag);l.append(e);d.append(l);return e}const company=field('Sending company','select');company.add(new Option('Select company',''));for(const st of db.stores)company.add(new Option(st.name,st.id));const ids=[...new Set(db.payments.filter(x=>Object.entries(x).some(([k,v])=>/phone|mobile|cell/i.test(k)&&norm(v)===norm(number))).map(x=>String(x.storeId)))];if(ids.length===1)company.value=ids[0];else if(db.stores.length===1)company.value=String(db.stores[0].id);const to=field('To','input');to.value=number;to.readOnly=true;const msg=field('Message','textarea');msg.rows=5;const language=field('Language','select');language.add(new Option('English','en'));language.add(new Option('American Yiddish · אידיש','yi'));const updateTemplate=()=>{const st=db.stores.find(x=>String(x.id)===company.value);const name=st?.name||'the company';msg.value=language.value==='yi'?'א גוטן, דאס איז '+name+'. ביטע פארבינדט זיך מיט אונז וועגן אייער קאנטע. א דאנק.':'Hello, this is '+name+'. Please contact us regarding your account. Thank you.';msg.dir=language.value==='yi'?'rtl':'ltr'};language.onchange=updateTemplate;company.addEventListener('change',updateTemplate);updateTemplate();const note=document.createElement('p');d.append(note);note.textContent='Shared Voice line '+rfLine;function btn(label,fn){const b=document.createElement('button');b.type='button';b.className='light';b.textContent=label;b.onclick=fn;d.append(b)}btn('Copy & open Google Voice',async()=>{if(!company.value)return alert('Select company.');await rfCopyAndOpenVoice(msg,number,note,d,rfVoiceMatch(number,company.value)?.id)});btn('Close',()=>d.close());document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal()}
+let pending=false;function decorate(){pending=false;for(const a of document.querySelectorAll('a[data-rf-dial]')){if(a.dataset.rfTextAdded)continue;const n=a.dataset.rfDial;if(!n||norm(n).length!==10)continue;a.dataset.rfTextAdded='1';const b=document.createElement('button');b.type='button';b.className='light rf-text-link';b.style.cssText='font-size:11px;padding:3px 6px;margin-left:4px';b.textContent='Text';b.onclick=e=>{e.preventDefault();e.stopPropagation();const match=rfVoiceMatch(n);if(match)rfDraftMessage(match.id,'text',n);else compose(n)};a.after(b)}}function schedule(){if(!pending){pending=true;requestAnimationFrame(decorate)}}new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});schedule();})();;
 
 window.rfVoiceWindow=url=>window.open(url,'RemitfordGoogleVoice');
 window.rfOneClickUpdate=()=>location.reload();
@@ -838,8 +883,8 @@ function rfVoiceRecipient(raw){
  if(value.startsWith('+')&&/^[1-9]\d{7,14}$/.test(digits))return '+'+digits;
  return '';
 }
-function rfVoiceTextUrl(number,index){
- const i=Number(index);return 'https://voice.google.com/u/'+(Number.isInteger(i)&&i>=0&&i<=9?i:0)+'/messages?itemId='+encodeURIComponent('t.'+number);
+function rfVoiceTextUrl(number){
+ const base=rfVoiceBase();return base?base+'/messages?itemId='+encodeURIComponent('t.'+number):'';
 }
 async function rfCopyTextArea(area){
  area.focus();area.select();
@@ -847,7 +892,9 @@ async function rfCopyTextArea(area){
  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(area.value);return true}}catch(e){}
  area.focus();area.select();return false;
 }
-async function rfCopyAndOpenVoice(area,raw,index,note,container,customerId){
+async function rfCopyAndOpenVoice(area,raw,note,container,customerId){
+ if(window.rfReadOnly)return;
+ if(!rfVoiceBase())return window.rfSetupVoice(()=>rfCopyAndOpenVoice(area,raw,note,container,customerId));
  const number=rfVoiceRecipient(raw);
  if(!number){note.textContent='Enter a valid customer phone number.';return}
  const message=area.value;
@@ -855,25 +902,25 @@ async function rfCopyAndOpenVoice(area,raw,index,note,container,customerId){
  container.querySelector('.rf-voice-helper')?.remove();
  // Clipboard supports only one item at a time. Copy the message first, then offer a separate copy-number action.
  let copyPromise;
- try{if(navigator.clipboard?.writeText&&window.isSecureContext)copyPromise=navigator.clipboard.writeText(message)}catch(e){}
+ try{if(navigator.clipboard?.writeText&&window.isSecureContext)copyPromise=navigator.clipboard.writeText(message).then(()=>true)}catch(e){}
  if(!copyPromise){
   area.focus();area.select();
   try{copyPromise=Promise.resolve(!!document.execCommand('copy'))}catch(e){copyPromise=Promise.resolve(false)}
  }
- const voiceWindow=window.open('https://voice.google.com/u/'+(Number.isInteger(Number(index))&&Number(index)>=0&&Number(index)<=9?Number(index):0)+'/messages','RemitfordGoogleVoice');
+ const voiceWindow=window.rfVoiceWindow(rfVoiceTextUrl(number));
  let copied=false;
  try{copied=!!(await copyPromise)}catch(e){}
  if(customerId)rfCommunicationLog(customerId,'Text draft',number,message,copied?'Draft copied; sending NOT confirmed':'Draft prepared; copy NOT confirmed; sending NOT confirmed');
  const helper=document.createElement('div');helper.className='rf-voice-helper';helper.style.cssText='padding:12px;margin-top:10px;border:1px solid #c8d8e7;border-radius:8px;background:#f3f7fc';
- const instruction=document.createElement('p');instruction.textContent=(copied?'Message copied. ':'Clipboard blocked. Use Copy message below. ')+(voiceWindow?'Google Voice opened. ':'Allow pop-ups to open Google Voice. ')+'In Google Voice click Send a message, enter the number below, then paste the message and press Send.';
+ const instruction=document.createElement('p');instruction.textContent=(copied?'Message copied. ':'Clipboard blocked. Use Copy message below. ')+(voiceWindow?'Google Voice opened. ':'Allow pop-ups to open Google Voice. ')+'Verify the recipient and sending line '+rfLine+'. If no conversation opens, start a message to the number below. Paste and send in Voice.';
  const phone=document.createElement('input');phone.type='text';phone.readOnly=true;phone.value=number;phone.setAttribute('aria-label','Customer phone number');phone.style.cssText='width:100%;max-width:250px;margin:6px 0';
  const buttons=document.createElement('div');buttons.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px';
  function action(label,fn){const b=document.createElement('button');b.type='button';b.className='light';b.textContent=label;b.onclick=fn;buttons.append(b);return b}
  action('Copy number',async()=>{let ok=false;try{await navigator.clipboard.writeText(number);ok=true}catch(e){phone.focus();phone.select();try{ok=!!document.execCommand('copy')}catch(e){}}instruction.textContent=ok?'Number copied. Paste it into the New message recipient field in Google Voice. Then return here and click Copy message.':'Number selected. Press Ctrl+C, then paste into Google Voice.'});
  action('Copy message',async()=>{let ok=false;try{await navigator.clipboard.writeText(area.value);ok=true}catch(e){area.focus();area.select();try{ok=!!document.execCommand('copy')}catch(e){}}instruction.textContent=ok?'Message copied. Paste it into Google Voice with Ctrl+V, then press Send.':'Message selected. Press Ctrl+C, then paste into Google Voice.'});
- action('Open Google Voice',()=>window.open('https://voice.google.com/u/'+(Number(index)||0)+'/messages','RemitfordGoogleVoice'));
+ action('Open Google Voice',()=>window.rfVoiceWindow(rfVoiceBase()+'/messages'));
  helper.append(instruction,phone,buttons);container.append(helper);
- note.textContent='Google Voice does not reliably open a recipient from a link. Use the number and message controls below.';
+ note.textContent='Text draft only. Confirm the recipient in Voice.';
 }
 
 function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
@@ -929,10 +976,9 @@ function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
  send.onclick=async()=>{if(blocked){alert('This account is on hold or disputed. Review before contacting the customer.');return}
  if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');const subjectLine=language.value==='yi'?'וועגן אייער קאנטע - '+company:subject;if(!window.rfMailOwner){note.textContent='Only the office owner can open email drafts.';return}
  return rfComposeCompany(p.storeId,recipient.value,subjectLine,area.value,id)}
- const voiceIndex=db.stores.find(st=>String(st.id)===String(p.storeId))?.rfVoice?.index??0;
- await rfCopyAndOpenVoice(area,recipient.value,voiceIndex,note,actions,id);
+ await rfCopyAndOpenVoice(area,recipient.value,note,actions,id);
  };
- const call=document.createElement('button');call.className='light';call.textContent='Call';call.onclick=()=>{if(window.rfMailOwner)return rfOfficePhone(id,phoneNumber,'',p.storeId);const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add a customer phone number first.');if(typeof window.rfConfirmVoiceCall==='function')window.rfConfirmVoiceCall(number,p.storeId);else window.open('https://voice.google.com/u/0/calls?a=nc,'+encodeURIComponent(number),'remitfordGoogleVoice');note.textContent='Confirm the call in Google Voice.';};
+ const call=document.createElement('button');call.className='light';call.textContent='Call';call.onclick=()=>{if(window.rfMailOwner)return rfOfficePhone(id,phoneNumber,'',p.storeId);const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add a customer phone number first.');window.rfConfirmVoiceCall(number,p.storeId,id);note.textContent='Confirm the call in Google Voice.';};
  actions.append(close,copy,send,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
 }
 
@@ -1155,7 +1201,7 @@ function rfViewConnections(){
  setHeader('Client Connections','Email, shared Google Voice and client portals.','');
  const rows=db.stores.flatMap(st=>(st.rfConnections||[]).map((c,i)=>({st,c,i})));
  return '<section class="card"><h2>Company email</h2><p>Each store uses its own saved email address. Open a prepared draft in Gmail or Outlook; direct delivery is optional.</p><div class="tools"><button class="primary" onclick="switchPage(\'email\')">Email &amp; company settings</button><button class="light" onclick="rfComposeCompany()">New email</button></div></section>'+
- '<section class="card"><h2>Shared Google Voice</h2><p>One shared office number: (347) 709-1521. Open a customer in Accounts to call or text. Opening Voice is not proof that a call or message was completed.</p><div class="tools"><button class="primary" onclick="window.open(\'https://voice.google.com/u/0/\',\'_blank\',\'noopener,noreferrer\')">Open Google Voice</button></div></section>'+
+ '<section class="card"><h2>Shared Google Voice</h2><p>All stores use '+rfLine+'. Check the number in Voice before calling or sending.</p><div class="tools"><button class="primary" onclick="window.rfSetupVoice()">'+(rfVoiceBase()?'Change Voice account':'Set up Google Voice')+'</button>'+(rfVoiceBase()?'<button class="light" onclick="window.rfConfirmVoiceCall()">Open Google Voice</button>':'')+'</div></section>'+
  '<details class="card"><summary>Client portals and integrations</summary><p>Portal links do not automatically synchronize.</p><div class="tools"><select id="rfConnectionStore">'+db.stores.map(st=>'<option value="'+esc(st.id)+'">'+esc(st.name)+'</option>').join('')+'</select><button class="light" onclick="rfEditConnection()">Add portal</button><button class="light" onclick="rfConnectionsStoreSetup()">Store billing settings</button></div>'+
  rows.map(({st,c,i})=>'<div class="tools"><span>'+esc(st.name)+' · '+esc(c.label||c.provider||'Portal')+'</span><button class="light mini" onclick="rfOpenConnection(\''+esc(st.id)+'\','+i+')">Open</button><button class="light mini" onclick="rfEditConnection(\''+esc(st.id)+'\','+i+')">Edit</button></div>').join('')+'</details>'+
  '<details class="card"><summary>Manual imports and advanced tools</summary><div class="tools"><button class="light" onclick="rfBulkImportAccounts()">Import customer CSV</button><button class="light" onclick="rfImportEmailInvoice()">Import invoice text</button></div></details>';
@@ -1165,31 +1211,7 @@ function rfConnectionsStoreSetup(){
  if(!sid){alert('Add a store first.');return}
  rfClientSetup(sid);
 }
-function rfCompanyCommunicationSettings(){
- if(window.rfReadOnly)return;
- const st=store(document.getElementById('rfPhoneStore')?.value);
- if(!st)return alert('Choose a company first.');
- const d=document.createElement('dialog');d.className='rf-mail-dialog';
- d.innerHTML=`<h2>Google Voice settings</h2><p></p>
- <label>Google account in this browser<select></select></label>
- <label>Outgoing number (optional)<input type="tel"></label>
- <div class="tools"><button class="primary">Save</button><button class="light">Cancel</button></div>`;
- d.querySelector('p').textContent=st.name;
- const account=d.querySelector('select'),phone=d.querySelector('input');
- for(let i=0;i<10;i++)account.add(new Option('Google account '+(i+1),String(i)));
- account.value=String(st.rfVoice?.index??0);phone.value=st.rfVoice?.number||'';
- const [submit,cancel]=d.querySelectorAll('button');
- cancel.onclick=()=>d.close();d.onclose=()=>d.remove();
- submit.onclick=()=>{
-  const old=st.rfVoice;
-  st.rfVoice={...old,index:Number(account.value),number:phone.value.trim()};
-  if(save())d.close();else st.rfVoice=old;
- };
- document.body.append(d);d.showModal();
-
-
-
-}
+function rfCompanyCommunicationSettings(){window.rfSetupVoice()}
 function rfEditConnection(sid,index){
  if(window.rfReadOnly)return;
  sid=sid||document.getElementById('rfConnectionStore')?.value;
@@ -1600,7 +1622,7 @@ function rfRecordEvent(p,ev){
 }
 function rfOfficePhone(id='',phone='',message='',sid=''){
  if(window.rfReadOnly)return alert('Calling is not available in read-only mode.');
- return window.rfConfirmVoiceCall(phone,sid);
+ const p=id?accountRows(id)[0]:null;return window.rfConfirmVoiceCall(phone||p?.phone||'',sid||p?.storeId,id);
  /* Legacy Twilio panel retained below for possible future reactivation. */
  if(!window.rfMailOwner||window.rfReadOnly)return alert('Only the owner can use connected communications.');
  const groups=[...accountGroups(db.payments).values()];
@@ -2106,8 +2128,7 @@ async function* rfVFiles(files){
    p.dataset.ready='1';
    for(let i=0;i<10;i++)el('Index').add(new Option('Google account '+(i+1)+' (/u/'+i+'/)',String(i)));
    const store=db.stores.find(s=>String(s.id)===document.getElementById('rfPhoneStore')?.value);
-   el('Index').value=String(store?.rfVoice?.index||0);
-   el('Own').value=store?.rfVoice?.number||'';
+   el('Index').value=rfSlot(rfVoiceBase());el('Own').value=rfLine;
    el('Start').onclick=()=>{
     if(paired.active)return control('stop');
     if(!paired.installed){el('Setup').open=true;feedback('Download and load the Chrome add-on first, then refresh both tabs.');return}
@@ -2116,7 +2137,7 @@ async function* rfVFiles(files){
     }
    };
    el('Mail').onclick=()=>document.getElementById('rfGPanel')?.scrollIntoView({behavior:'smooth'});
-   el('Settings').onclick=()=>window.open('https://voice.google.com/u/'+el('Index').value+'/settings','_blank','noopener');
+   el('Settings').onclick=()=>window.rfSetupVoice();
    el('Upload').onchange=importHistory;
    el('Refresh').onclick=()=>{feedback('');control('status');sync();window.rfGOpen?.()};
    el('All').onclick=()=>{filter=false;page=0;paint(true)};
