@@ -2150,16 +2150,67 @@ window.rfCloudAppReady=true;
 
 /* Separate, transient, owner-only view. Never merge external rows into db. */
 function rfReadFeed(){
+ function parseCSV(text){const out=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'){if(quoted&&text[i+1]==='"'){field+='"';i++}else quoted=!quoted}else if(ch===','&&!quoted){row.push(field);field=''}else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(field);if(row.some(x=>String(x).trim()))out.push(row);row=[];field=''}else field+=ch}if(quoted)throw Error('Unclosed CSV quote');row.push(field);if(row.some(x=>String(x).trim()))out.push(row);return out}
+ function donorRows(list){
+  const result=[];
+  for(const c of list){
+   if(!c||typeof c!=='object'||Array.isArray(c))throw Error('Unrecognized record');
+   const get=(obj,...keys)=>{for(const k of keys){const a=obj[k];if(['string','number'].includes(typeof a)&&String(a).trim())return String(a).trim()}return ''};
+   const name=get(c,'Donor','donorName','donor_name','donor','customer_name','customerName','name','customer','id','invoice_number','invoice','DonorFuse donor')||get(c.donor||c.customer||{},'name','fullName');
+   if(!name)throw Error('Missing donor or customer name. Check the column headings.');
+   const groups=[['Pledge',c.pledges],['Payment',c.payments],['Invoice',c.invoices]];
+   function add(v,kind){
+    if(!v||typeof v!=='object')throw Error('Unrecognized transaction');
+    const id=get(v,'Payment','Pledge','paymentId','pledgeId','invoice_number','invoiceNumber','invoice','number')||(v!==c?get(v,'id'):'');
+    const balance=get(v,'Balance','balance','Open balance','openBalance','amount_due','open_balance');
+    const amount=get(v,'Payment amount','Amount','Pledge amount','amount','paymentAmount','pledgeAmount');
+    const paid=get(v,'Paid','paid','amountPaid');
+    const title=[name,get(c,'DonorFuse donor','donorId'),get(v,'Campaign','campaign'),get(v,'Kind','kind')||kind,id,amount&&'Amount '+amount,paid&&'Paid '+paid,balance&&'Balance '+balance,get(v,'Date','date')].filter(Boolean).join(' · ');
+    result.push({c,i:v===c?null:v,title});
+   }
+   const n=result.length;
+   for(const [kind,items] of groups)if(Array.isArray(items))for(const item of items)add(item,kind);
+   if(result.length===n)add(c,c.Payment||c.paymentId?'Payment':c.Pledge||c.pledgeId?'Pledge':c.invoice||c.invoice_number||c.invoiceNumber?'Invoice':'');
+  }
+  return result;
+ }
+ function fromCSV(raw){
+  const lines=parseCSV(raw.replace(/^\uFEFF/,''));
+  if(lines.length<2)throw Error('No donor records found.');
+  const headers=lines.shift().map(x=>x.trim());
+  if(new Set(headers).size!==headers.length||headers.some(x=>!x))throw Error('Use unique, nonempty CSV headings.');
+  return donorRows(lines.map(line=>{
+   if(line.length!==headers.length)throw Error('CSV column counts differ. Check the export.');
+   return Object.fromEntries(headers.map((h,j)=>[h,line[j]]));
+  }));
+ }
+
  if(!window.rfMailOwner||window.rfReadOnly)return;
  const d=document.createElement('dialog');
  d.style.cssText='width:min(940px,95vw);max-height:90vh;border:0;border-radius:16px;padding:24px;color:#123459';
- d.innerHTML='<button style="float:right" class="light" id="closeFeed">Close</button><h2>External accounts · Read only</h2><p>Use a read-only key for this company and its trusted HTTPS data endpoint. The key stays in this tab until you disconnect or close this window. No changes are saved to either system.</p><section><label>Company<select></select></label><label>Customers or invoices endpoint<input type="url" autocomplete="off" placeholder="https://…"></label><label>Authentication<select><option>Bearer</option><option>X-API-Key</option></select></label><label>Read-only API key<input type="password" autocomplete="off"></label><p>Requires a browser-accessible JSON feed allowing requests from this site. Use a complete list of customers with invoices or individual invoice rows.</p><button class="primary">Connect</button></section><article hidden><strong></strong> <button class="light">Refresh now</button> <button class="light">Pause hourly refresh</button> <button class="light">Disconnect</button><input type="search" placeholder="Search customers or invoices"></article><p role="status"></p><div style="overflow:auto;max-height:48vh"></div>';
+ d.innerHTML='<button style="float:right" class="light" id="closeFeed">Close</button><h2>External accounts · Read only</h2><p>No changes are saved to either system. For API access, use a read-only key and an address confirmed by your provider.</p><section><label>Company<select></select></label><label>Donors, pledges or invoices endpoint<input type="url" autocomplete="off" placeholder="https://…"></label><label>Authentication<select><option>Bearer</option><option>X-API-Key</option></select></label><label>Read-only API key<input type="password" autocomplete="off"></label><p>Requires a browser-accessible JSON feed allowing requests from this site. Use a complete list of customers with invoices or individual invoice rows.</p><button class="primary">Connect</button></section><article hidden><strong></strong> <button class="light">Refresh now</button> <button class="light">Pause hourly refresh</button> <button class="light">Disconnect</button><input type="search" placeholder="Search customers or invoices"></article><p role="status"></p><div style="overflow:auto;max-height:48vh"></div>';
  const [company,auth]=d.querySelectorAll('select'),[url,key,search]=d.querySelectorAll('input'),[close,connect,refresh,pause,stop]=d.querySelectorAll('button');
  const form=d.querySelector('section'),top=d.querySelector('article'),status=d.querySelector('[role=status]'),out=d.querySelector('div');
+ const file=node(form,'input','');file.type='file';file.accept='.csv';file.style.display='block';
+ form.insertBefore(file,company.parentElement.nextSibling);
+ file.before(node(form,'h3','DonorFuse · Open a CSV locally'),node(form,'p','Choose a Lines CSV with Donor and Payment columns. This preview stays in memory. No API key required.'));
+ file.after(node(form,'h3','Or connect a compatible JSON API'));
+ file.onchange=async()=>{
+  const f=file.files[0];if(!f)return;
+  clear();form.hidden=true;
+  try{
+   if(f.size>10*1024*1024)throw Error('Choose a CSV under 10 MB.');
+   const data=await f.text();if(!d.open)return;
+   rows=fromCSV(data);top.hidden=false;refresh.hidden=pause.hidden=true;
+   top.querySelector('strong').textContent=company.selectedOptions[0].text+' · DonorFuse';
+   status.textContent='Local file · '+f.name+' · No live connection';draw();
+  }catch(e){form.hidden=false;status.textContent=e.message}
+  finally{file.value=''}
+ };
  db.stores.forEach(s=>company.add(new Option(s.name,s.id)));
  let rows=[],timer,request,last='',paused=false,endpoint,token='';
  function clear(){
-  request?.abort();request=null;token=key.value=search.value=last=status.textContent='';rows=[];out.replaceChildren();top.hidden=true;form.hidden=false;paused=false;pause.textContent='Pause hourly refresh';refresh.disabled=false;
+  request?.abort();request=null;token=key.value=search.value=last=status.textContent='';rows=[];out.replaceChildren();top.hidden=true;form.hidden=false;paused=false;pause.textContent='Pause hourly refresh';refresh.hidden=pause.hidden=refresh.disabled=false;
  }
  function node(parent,tag,value){const e=document.createElement(tag);e.textContent=value??'';parent.append(e);return e}
  function draw(){
@@ -2171,7 +2222,7 @@ function rfReadFeed(){
    node(detail,'summary',r.title).style.cursor='pointer';
    detail.ontoggle=()=>{if(!detail.open||detail.childElementCount>1)return;
     for(const x of [r.c,r.i])if(x)for(const [k,v] of Object.entries(x)){
-     if(/key|password|token|secret|authorization/i.test(k)||v==null||k==='invoices'&&r.i)continue;
+     if(/key|password|token|secret|authorization/i.test(k)||v==null||['invoices','payments','pledges'].includes(k)&&r.i&&x===r.c)continue;
      if(typeof v==='object'){const box=node(detail,'details','');node(box,'summary',k);node(box,'pre',JSON.stringify(v,null,2)).style.whiteSpace='pre-wrap'}
      else node(detail,'p',k+' · '+v)
     }
@@ -2189,19 +2240,9 @@ function rfReadFeed(){
    if(!res.ok)throw Error('API returned HTTP '+res.status);
    const body=await res.json();
    if(request!==ctrl)return;
-   const data=body?.data??body, list=data?.customers??data?.invoices??data?.results??data?.items??data;
+   const data=body?.data??body, list=data?.donors??data?.pledges??data?.payments??data?.customers??data?.invoices??data?.results??data?.items??data;
    if(!Array.isArray(list)||body.error||body.success===false)throw Error('Expected a JSON customer or invoice list');
-   const next=[];
-   for(const c of list){
-    if(!c||typeof c!=='object'||Array.isArray(c))throw Error('Unrecognized record');
-    const name=c.customer?.name??c.customer_name??c.customerName??c.name??c.customer??c.id??c.invoice_number??c.invoice;
-    if(!['string','number'].includes(typeof name))throw Error('Customer or invoice mapping required');
-    for(const i of Array.isArray(c.invoices)&&c.invoices.length?c.invoices:[null]){
-     const v=i||c,num=v.invoice_number??v.invoiceNumber??v.invoice??v.number??i?.id,bal=v.balance??v.amount_due??v.open_balance;
-     next.push({c,i,title:[name,num!=null?'Invoice '+num:'',bal!=null?'Balance '+bal:''].filter(x=>x!=='').join(' · ')});
-    }
-   }
-   rows=next;last=new Date().toLocaleString();status.textContent='Last read '+last+' · Showing this response only. Additional pages are not loaded.';
+   rows=donorRows(list);last=new Date().toLocaleString();status.textContent='Last read '+last+' · Showing this response only. Additional pages are not loaded.';
    top.querySelector('strong').textContent=company.selectedOptions[0].text+' · '+endpoint.hostname;
    form.hidden=true;top.hidden=false;draw();
   }catch(e){if(request===ctrl){status.textContent=(e instanceof TypeError?'Could not read the feed. Check the endpoint and browser access (CORS).':e.message)+(last?' · Stale data from '+last:'');if(!last){token='';top.hidden=true;form.hidden=false}}}
