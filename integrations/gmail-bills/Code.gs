@@ -30,15 +30,24 @@ function remitfordImportBills(){
    const company=(subject+"\n"+body).match(/(?:company|creditor|store)\s*[:\-]\s*([^\n\r]+)/i)?.[1]?.trim()||null;
    const customer=(subject+"\n"+body).match(/(?:customer|debtor|account name)\s*[:\-]\s*([^\n\r]+)/i)?.[1]?.trim()||null;
    const invoice=(subject+"\n"+body).match(/(?:invoice\s*(?:no\.?|number|#))\s*[:#\-]?\s*([A-Za-z0-9-]+)/i)?.[1]||null;
-   const amountText=(subject+"\n"+body).match(/(?:amount|balance|total)\s*[:\-]?\s*\$?([\d,]+(?:\.\d{2})?)/i)?.[1];
    const content=subject+"\n"+body;
    const documentAttachments=attachments.filter(a=>/\.(pdf|csv|xlsx?|docx?)$/i.test(a.getName()) || /application\/(pdf|vnd\.openxmlformats-officedocument|ms-excel)/i.test(a.getContentType()));
    const invoiceTerms=/\b(invoice|statement|bill(?:ing)?|balance due|amount due|payment due|outstanding balance|account receivable|total due|past due|remittance)\b/i;
    const financialFields=/(?:\$\s*[\d,]+(?:\.\d{2})?|\b(?:USD|total|balance|amount)\s*[:\-]?\s*[\d,]+(?:\.\d{2})?)/i;
    const obviousMarketing=/\b(unsubscribe|special offer|discount code|shop now|limited.time offer)\b/i.test(content);
    const lines=body.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-   const itemLines=lines.map(line=>line.match(/^(.{2,120}?)\s+(?:\$\s*)?([\d,]+\.\d{2})\s*$/)).filter(Boolean);
+   const cents=s=>Math.round(Number(s.replace(/,/g,""))*100);
+   const label=s=>s.trim().toLowerCase().replace(/[\s:;,.\-]+$/g,"");
+   const summaryLabel=/^(?:sub[ -]?total|grand[ -]?total|invoice total|total(?: due| amount)?|balance(?: due)?|amount(?: due)?|outstanding balance|payment due)$/i;
+   const adjustmentLabel=/^(?:payments?|paid|credits?|discounts?|deposit|refund|previous balance|prior balance|opening balance|balance forward|amount paid|less|adjustment)(?:\b|$)/i;
+   const summaryRows=lines.map(line=>line.match(/^(.{2,120}?)\s*[:\-]?\s*\$?\s*([\d,]+(?:\.\d{2})?)\s*$/)).filter(m=>m&&summaryLabel.test(label(m[1])));
+   const amountText=summaryRows.find(m=>!/^sub[ -]?total$/i.test(label(m[1])))?.[2]||null;
+   const rawItemLines=lines.map(line=>line.match(/^(.{2,120}?)\s+(?:\$\s*)?([\d,]+\.\d{2})\s*$/)).filter(Boolean);
+   const itemLines=rawItemLines.filter(m=>!summaryLabel.test(label(m[1]))&&!adjustmentLabel.test(label(m[1])));
+   const hasAdjustment=lines.some(line=>adjustmentLabel.test(label(line))&&/\d[\d,]*(?:\.\d{2})?\s*$/.test(line));
    const itemTotal=itemLines.reduce((sum,match)=>sum+Math.round(Number(match[2].replace(/,/g,""))*100),0)/100;
+   const summaryConflict=summaryRows.some(m=>cents(m[2])!==Math.round(itemTotal*100));
+   const amountForImport=hasAdjustment || summaryConflict || (summaryRows.length>0&&!itemLines.length) ? null : (itemLines.length?itemTotal:(amountText?Number(amountText.replace(/,/g,"")):null));
    const plainItemInvoice=itemLines.length>=1 && itemTotal>0 && !obviousMarketing;
    const firstLine=lines[0]||"";
    const customerFromFirstLine=firstLine.match(/^([A-Za-z][A-Za-z .'-]{2,65}?)\s+(?=(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})/)?.[1]?.trim()||null;
@@ -50,7 +59,7 @@ function remitfordImportBills(){
 
    const looksLikeBill=Boolean(plainItemInvoice || invoice || (customer && amountText) || documentAttachments.length || (invoiceTerms.test(content) && financialFields.test(content) && !obviousMarketing));
    if(looksLikeBill)candidates++;
-   const payload={classification:looksLikeBill?"invoice_candidate":(obviousMarketing?"advertisement":"other"),gmail_message_id:m.getId(),inbox_address:account,sender_address:m.getFrom(),subject,received_at:m.getDate().toISOString(),company_name:inferredCompany,customer_name:inferredCustomer,customer_phone:phoneMatches[0]||null,customer_phone2:phoneMatches[1]||null,customer_email:contactEmail,invoice_number:invoice,invoice_amount:amountText?Number(amountText.replace(/,/g,"")):(plainItemInvoice?itemTotal:null),email_body:body,line_items:itemLines.slice(0,200).map(m=>({description:m[1].trim(),quantity:1,unit_price:Number(m[2].replace(/,/g,"")),amount:Number(m[2].replace(/,/g,""))})),attachment_metadata:attachments.map(a=>({name:a.getName(),mimeType:a.getContentType()}))};
+   const payload={classification:looksLikeBill?"invoice_candidate":(obviousMarketing?"advertisement":"other"),gmail_message_id:m.getId(),inbox_address:account,sender_address:m.getFrom(),subject,received_at:m.getDate().toISOString(),company_name:inferredCompany,customer_name:inferredCustomer,customer_phone:phoneMatches[0]||null,customer_phone2:phoneMatches[1]||null,customer_email:contactEmail,invoice_number:invoice,invoice_amount:amountForImport,email_body:body,line_items:itemLines.slice(0,200).map(m=>({description:m[1].trim(),quantity:1,unit_price:Number(m[2].replace(/,/g,"")),amount:Number(m[2].replace(/,/g,""))})),attachment_metadata:attachments.map(a=>({name:a.getName(),mimeType:a.getContentType()}))};
    const response=UrlFetchApp.fetch(REMITFORD_INTAKE_URL,{method:"post",contentType:"application/json",headers:{"x-remitford-import-token":token},payload:JSON.stringify(payload),muteHttpExceptions:true});
    if(response.getResponseCode()>=300)throw Error("Bill import failed: HTTP "+response.getResponseCode()+"; subject: "+subject);
    let result={};try{result=JSON.parse(response.getContentText());}catch(e){}
