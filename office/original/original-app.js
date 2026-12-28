@@ -63,7 +63,10 @@ function contactPanel(id,rr){if(!extraContacts(rr).length)return '';return `<div
 function editExtraContact(id,cid=''){let rr=accountRows(id);if(!rr.length)return;let list=extraContacts(rr),c=list.find(x=>x.id===cid)||{};modal(cid?'Edit Owner / Contact':'Add Owner / Contact',[field('name','Full Name',c.name||'','text',{required:true}),field('role','Role / Position',c.role||'Owner'),field('phone','Phone',c.phone||''),field('phone2','Other Phone',c.phone2||''),field('email','Email',c.email||''),field('whatsapp','WhatsApp',c.whatsapp||''),field('notes','Notes',c.notes||'','textarea',{wide:true})],o=>{let next=list.filter(x=>x.id!==cid);next.push({...o,id:cid||uid()});return saveExtraContacts(rr,next)})}
 function saveExtraContacts(rr,next){let old=rr.map(x=>x.extraContacts);rr.forEach(x=>x.extraContacts=next);if(!save()){rr.forEach((x,i)=>x.extraContacts=old[i]);return false}render();return true}
 function removeExtraContact(id,cid){if(!confirm('Remove this additional contact?'))return;let rr=accountRows(id);saveExtraContacts(rr,extraContacts(rr).filter(x=>x.id!==cid))}
-function rfInvoiceLabel(v){return /^EMAIL-[a-f0-9]{12,}$/i.test(String(v.invoice||''))?'Invoice — '+money(v.original):String(v.invoice||'Invoice')}
+function rfImportedRef(v){return /^EMAIL-/i.test(String(v.invoice||''))}
+function rfInvoiceLabel(v){return rfImportedRef(v)?'Invoice — '+money(v.original)+(v.invoiceDate?' · '+v.invoiceDate:''):String(v.invoice||'Invoice')}
+function rfInvoiceDocumentRef(v){return rfImportedRef(v)?('Invoice — '+money(v.original)+(v.invoiceDate?' · '+v.invoiceDate:'')):('Invoice '+String(v.invoice||''))}
+function rfEmailOneBill(id){const rr=accountRows(id),p=rr[0];if(!p||!accountInvoices(rr).some(v=>v.rows.some(r=>r.id===id)))return alert('Invoice not found.');return rfComposeCompany(p.storeId,accountContactEmail(rr),'','',id,'invoice',id)}
 function billRows(rr){return accountInvoices(rr).map(v=>{let q=v.rows.find(x=>!num(x.paid))||v.rows[0];let status=v.original<0?'Credit':v.balance<=0?'Paid':v.paid>0?'Partially Paid':'Unpaid Bill';return `<tr><td><button type="button" class="light mini" onclick="rfViewOneBill('${esc(q.id)}')">${esc(rfInvoiceLabel(v))}</button></td><td>${esc(v.invoiceDate||'—')}${v.dueDate?`<br><small>Due: ${esc(v.dueDate)}</small>`:''}</td><td>${money(v.original)}</td><td>${money(v.paid)}${v.settlementReduction?`<br><small>Settlement credit: ${money(v.settlementReduction)}</small>`:""}</td><td><b>${money(v.original<0?v.original:v.balance)}</b></td><td><span class="pill ${v.balance<=0?'good':'warn'}">${status}</span></td><td><details class="row-action-menu"><summary>Details / Actions</summary><div class="row-action-list">${v.rows.map(r=>`<div>${num(r.paid)?money(r.paid)+' · '+esc(r.status)+' · '+esc(r.date):'Bill record'} ${esc(r.notes||'')} <button class="light mini" onclick="editPayment('${esc(r.id)}')">Edit</button> <button class="light mini" onclick="editCall('${esc(r.id)}')">Call</button> ${num(r.paid)>0?`<button class="light mini" onclick="printReceipt('${esc(r.id)}')">Receipt</button>`:''} <button class="red mini" onclick="deletePayment('${esc(r.id)}')">Delete</button></div>`).join('')}</div></details></td></tr>`}).join('')}
 function rfViewOneBill(id){
  const rr=accountRows(id);if(!rr.length)return;const p=rr[0];
@@ -79,9 +82,9 @@ function rfViewOneBill(id){
  const tbody=document.createElement('tbody');if(items.length){items.forEach(x=>{const tr=document.createElement('tr');[x.description||'',x.quantity??'',money(x.unitPrice||0),money(x.total||0)].forEach(value=>{const td=document.createElement('td');td.textContent=String(value);tr.append(td)});tbody.append(tr)})}else{const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='No item details were provided by the source email. The importer cannot reconstruct missing items.';tr.append(td);tbody.append(tr)}table.append(tbody);panel.append(table);
  const total=document.createElement('p');total.style.cssText='font-weight:bold;font-size:17px;margin-top:20px';total.textContent='Original: '+money(v.original)+' | Paid: '+money(v.paid)+' | Balance: '+money(v.balance);panel.append(total);
  const print=document.createElement('button');print.textContent='Print this invoice';print.className='primary';print.onclick=()=>{d.remove();rfPrintOneBill(id)};
- const close=document.createElement('button');close.textContent='Close';close.className='light';close.onclick=()=>d.remove();panel.append(print,close);d.append(panel);document.body.append(d);
+ const close=document.createElement('button');close.textContent='Close';close.className='light';close.onclick=()=>d.remove();panel.append(print);if(window.rfMailOwner&&!window.rfReadOnly){const email=document.createElement('button');email.textContent='Email this invoice';email.className='primary';email.onclick=()=>{d.remove();rfEmailOneBill(id)};panel.append(email)}panel.append(close);d.append(panel);document.body.append(d);
 }
-function rfPrintOneBill(id){const rr=accountRows(id);if(!rr.length)return;const p=rr[0];const v=accountInvoices(rr).find(x=>x.rows.some(r=>r.id===id));if(!v)return;const source=v.rows.find(r=>Array.isArray(r.lineItems)&&r.lineItems.length)||v.rows[0];const items=Array.isArray(source.lineItems)?source.lineItems:[];const lines=items.map(x=>'<tr><td>'+esc(x.description||'')+'</td><td>'+esc(x.quantity||'')+'</td><td>'+money(x.unitPrice||0)+'</td><td>'+money(x.total||0)+'</td></tr>').join('')||'<tr><td colspan="4">Item details unavailable.</td></tr>';const rows='<p>Customer: '+esc(p.customer)+'</p><p>Invoice date: '+esc(v.invoiceDate||'')+'</p><table><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Total</th></tr></thead><tbody>'+lines+'</tbody></table><div class="total">Original: '+money(v.original)+' · Paid: '+money(v.paid)+' · Balance: '+money(v.balance)+'</div>';printAccountDocument('Invoice '+v.invoice,'Customer: '+p.customer+' · Store: '+stName(p.storeId),rows,'Individual invoice',p.storeId)}
+function rfPrintOneBill(id){const rr=accountRows(id);if(!rr.length)return;const p=rr[0];const v=accountInvoices(rr).find(x=>x.rows.some(r=>r.id===id));if(!v)return;const source=v.rows.find(r=>Array.isArray(r.lineItems)&&r.lineItems.length)||v.rows[0];const items=Array.isArray(source.lineItems)?source.lineItems:[];const lines=items.map(x=>'<tr><td>'+esc(x.description||'')+'</td><td>'+esc(x.quantity||'')+'</td><td>'+money(x.unitPrice||0)+'</td><td>'+money(x.total||0)+'</td></tr>').join('')||'<tr><td colspan="4">Item details unavailable.</td></tr>';const rows='<p>Customer: '+esc(p.customer)+'</p><p>Invoice date: '+esc(v.invoiceDate||'')+'</p><table><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Total</th></tr></thead><tbody>'+lines+'</tbody></table><div class="total">Original: '+money(v.original)+' · Paid: '+money(v.paid)+' · Balance: '+money(v.balance)+'</div>';printAccountDocument(rfInvoiceDocumentRef(v),'Customer: '+p.customer+' · Store: '+stName(p.storeId),rows,'Individual invoice',p.storeId)}
 function rfPrintSelectedBills(id){const rr=accountRows(id);if(!rr.length)return;const selected=[...document.querySelectorAll('.rf-account-dialog .rf-bill-select:checked')].map(x=>x.dataset.bill);if(!selected.length){alert('Select invoices first.');return}for(const v of accountInvoices(rr).filter(x=>selected.includes(String(x.invoice))))rfPrintOneBill(v.rows[0].id)}
 function payBill(id){return payCustomerBills(id)}
 function payCustomerBills(id,payerFilter){
@@ -955,7 +958,7 @@ function rfSendStatement(id,channel){
  const inv=accountInvoices(rr),company=stName(p.storeId)||'Company';
  const detail=inv.map(x=>'Invoice '+x.invoice+(x.invoiceDate?' ('+x.invoiceDate+')':'')+': original '+money(x.original)+', paid '+money(x.paid)+', balance '+money(x.balance)).join('\\n');
  const body='Hello '+(p.customer||'')+',\\n\\nHere is your account statement from '+company+'.\\n\\n'+detail+'\\n\\nTotal paid: '+money(inv.reduce((a,x)=>a+x.paid,0))+'\\nRemaining balance: '+money(accountBalance(rr))+'\\n\\nPlease let us know if you have any questions.\\n\\nThank you,\\n'+company;
- if(channel==='invoice'){const invoices=accountInvoices(rr);const chosen=prompt('Which invoice should be emailed?\n'+invoices.map(x=>x.invoice+' — '+money(x.original)).join('\n'),invoices.length===1?invoices[0].invoice:'');if(chosen===null)return;const v=invoices.find(x=>String(x.invoice).trim()===chosen.trim());if(!v)return alert('Invoice not found.');const items=v.rows.find(x=>Array.isArray(x.lineItems)&&x.lineItems.length)?.lineItems||[];const message='Invoice '+v.invoice+' from '+company+'\n\n'+items.map(x=>x.description+' | '+(x.quantity||1)+' x '+money(x.unitPrice||0)+' = '+money(x.total||0)).join('\n')+'\n\nInvoice total: '+money(v.original)+'\nPaid: '+money(v.paid)+'\nBalance: '+money(v.balance);return rfComposeCompany(p.storeId,accountContactEmail(rr),'Invoice '+v.invoice+' - '+company,message)}
+ if(channel==='invoice'){const invoices=accountInvoices(rr).filter(v=>v.original>=0);if(!invoices.length)return alert('No invoices found.');if(invoices.length===1)return rfEmailOneBill(invoices[0].rows[0].id);return rfComposeCompany(p.storeId,accountContactEmail(rr),'','',id,'invoice','')}
  if(channel==='email'){return rfComposeCompany(p.storeId,accountContactEmail(rr),'','',id,channel==='invoice'?'invoice':'statement');const to=accountContactEmail(rr);if(!to)return alert('Add the customer email address first.');window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Account statement - '+company)+'&body='+encodeURIComponent(body)}
  else {return rfDraftMessage(id,'text');const phone=String(rr.find(x=>x.phone)?.phone||p.phone||'').replace(/[^0-9+]/g,'');if(!phone)return alert('Add the customer phone number first.');window.location.href='sms:'+phone+'?body='+encodeURIComponent(body)}
 }
@@ -1564,7 +1567,7 @@ async function rfLetter(st,rr,statement){
  rect(0,0,1275,1650,white);rect(0,0,1275,18,aqua);
  if(logo){let z=Math.min(210/logo.width,104/logo.height);g.drawImage(logo,76,53,logo.width*z,logo.height*z)}
  txt(st.name,logo?306:76,106,logo?460:695,38,blue,true);txt([st.phone,rfMailbox(st).email].filter(Boolean).join('   /   '),logo?306:76,148,logo?460:670,21,gray);
- txt(title,1197,109,409,58,blue,true,true);txt(statement?'As of '+today():'#'+first.invoice,1197,158,410,26,aqua,true,true);
+ txt(title,1197,109,409,58,blue,true,true);txt(statement?'As of '+today():rfImportedRef(first)?'Issued '+(first.invoiceDate||'—'):'#'+first.invoice,1197,158,410,26,aqua,true,true);
  rect(76,199,1121,2,'#bed0df');txt('BILL TO',76,263,300,20,aqua,true);txt(p.customer,76,312,675,35,blue,true);txt(p.address,76,351,680,22,gray);txt(p.account?'Account '+p.account:'',76,390,655,22,gray);
  rect(783,235,414,153,'#eaf5f6');txt('BALANCE DUE',1157,282,353,20,aqua,true,true);txt(money(total),1157,349,353,48,blue,true,true);
  txt(statement?'Account activity':'Issued '+(first.invoiceDate||'—')+'      Due '+(first.dueDate||'—'),76,462,1100,28,blue,true);
@@ -1573,10 +1576,10 @@ async function rfLetter(st,rr,statement){
  function finish(){rect(76,1500,1121,2,'#bed0df');txt('Please contact us with any questions about this '+title.toLowerCase()+'.',76,1557,924,22,gray);txt('Page '+(pages.length+1),1197,1557,170,22,gray,false,true);pages.push(atob(c.toDataURL('image/jpeg',.92).split(',')[1]))}
  function row(vals){if(y>1410){finish();begin()}line(vals);rect(76,y+19,1121,1,'#dce5ec');y+=58}
  begin();
- if(statement)for(const i of items)row([i.invoice,i.invoiceDate||'—',i.dueDate||'—',money(i.original),money(i.paid),money(i.settlementReduction),money(i.original<0?i.original:i.balance)]);
+ if(statement)for(const i of items)row([rfImportedRef(i)?'Imported invoice':i.invoice,i.invoiceDate||'—',i.dueDate||'—',money(i.original),money(i.paid),money(i.settlementReduction),money(i.original<0?i.original:i.balance)]);
  else {
  const lines=rr.find(x=>x.lineItems?.length)?.lineItems||[];
- if(!lines.length)row(['Invoice '+first.invoice,'1',money(first.original),money(first.original)]);
+ if(!lines.length)row(['Item details unavailable in source email','','','']);
  for(const x of lines){let d=String(x.description||'Item').match(/.{1,48}(?:\s|$)|.{1,48}/gu)||['Item'];row([d.shift(),String(x.quantity),money(x.unitPrice),money(x.total)]);for(const v of d)row([v])}
  }
  if(y>1220){finish();begin()}
@@ -1584,10 +1587,10 @@ async function rfLetter(st,rr,statement){
  for(const [label,key] of [['Billed including credits','original'],['Payments','paid'],['Adjustments','settlementReduction']]){
  const v=items.reduce((sum,x)=>sum+Math.round(num(x[key])*100),0)/100;if(v||key==='original'){txt(label,720,y,284,22,gray);txt(money(v),1187,y,182,24,blue,true,true);y+=43}}
  rect(700,y-25,497,75,'#eaf5f6');txt('Balance due',720,y+23,234,27,aqua,true);txt(money(total),1187,y+23,240,30,aqua,true,true);
- finish();return {name:title+'-'+(statement?today():String(first.invoice).replace(/[^a-z0-9_-]/gi,'_').slice(0,50))+'.pdf',content:rfPdfPack(pages)}
+ finish();return {name:title+'-'+(statement?today():(rfImportedRef(first)?(first.invoiceDate||today())+'-'+Math.round(first.original*100):String(first.invoice)).replace(/[^a-z0-9_-]/gi,'_').slice(0,50))+'.pdf',content:rfPdfPack(pages)}
 }
 
-window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind='none'){
+window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind='none',selectedBillId=''){
  if(window.rfReadOnly||!window.rfMailOwner)return alert('Email is available to the office owner only.');
  const d=document.createElement('dialog');d.className='rf-billing-mail';
  d.innerHTML='<style>.rf-billing-mail{box-sizing:border-box;width:min(680px,96vw);max-height:92vh;overflow:auto;padding:22px;border:0;border-radius:16px;color:#153756;background:white;box-shadow:0 15px 70px #1235}.rf-billing-mail::backdrop{background:#08254588}.rf-billing-mail label{display:block;font-size:13px;font-weight:600;margin:9px 0}.rf-billing-mail :is(input:not([type=checkbox]),textarea,select){width:100%;box-sizing:border-box;padding:9px;border:1px solid #bdcfde;border-radius:7px;font:15px Arial;color:#173955;background:#fff}.rf-billing-mail [hidden]{display:none!important}.rf-billing-mail .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}.rf-billing-mail button{margin:4px 5px 4px 0;padding:10px;border-radius:8px;cursor:pointer}.rf-billing-mail .hint{background:#edf6fc;padding:12px;font-size:14px;line-height:1.5;border-radius:8px}.rf-billing-mail h2{margin:0}.rf-billing-mail input[type=checkbox]{width:18px;height:18px;vertical-align:middle}</style>'+
@@ -1616,10 +1619,10 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  const box=rfMailbox(st);$('direct').value=senders.find(x=>x.email.toLowerCase()===box.email.toLowerCase())?.email||'';
  loadBills();display();
  }
- function loadBills(){inv.replaceChildren();const rr=group();if(!rr.length)return;
+ function loadBills(){inv.replaceChildren(new Option('Choose invoice',''));const rr=group();if(!rr.length)return;
  if(!val('to'))$('to').value=accountContactEmail(rr)||'';
  if(!val('name'))$('name').value=rr[0].customer;
- for(const i of accountInvoices(rr))if(i.original>=0)inv.add(new Option('#'+i.invoice+' · '+money(i.balance)+' due',i.rows[0].id));
+ for(const i of accountInvoices(rr))if(i.original>=0){inv.add(new Option(rfInvoiceLabel(i)+' · '+money(i.balance)+' due',i.rows[0].id));if(selectedBillId&&i.rows.some(r=>r.id===selectedBillId))inv.value=i.rows[0].id;}
  }
  function plan(){
  const st=current();if(!st)throw Error('Choose a company.');
@@ -1635,7 +1638,7 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  if(type.value==='new')return [rfMailPlan(st,val('name'),val('to'),val('amount'),val('number'),val('desc'),val('due'),id).row];
  if(!rr.length||rr[0].storeId!==st.id)throw Error('Select the customer first.');
  if(type.value==='statement')return rr;
- const bill=accountInvoices(rr).find(x=>x.rows[0].id===inv.value);if(!bill)throw Error('Select an invoice.');return bill.rows
+ const bill=accountInvoices(rr).find(x=>x.rows.some(r=>r.id===inv.value));if(!bill)throw Error('Select an invoice.');return bill.rows
  }
  function display(){
  const mode=type.value,existing=['invoice','statement'].includes(mode);
@@ -1649,15 +1652,15 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  }catch(e){$('summary').textContent=e.message}
  }
  function fill(){
- try{const rr=source();if(!rr.length)return;const statement=type.value==='statement',label=statement?'Account statement':'Invoice #'+rr[0].invoice;
+ try{const rr=source();if(!rr.length)return;const statement=type.value==='statement',label=statement?'Account statement':rfInvoiceDocumentRef(accountInvoices(rr)[0]);
  $('subject').value=label+' — '+current().name;
  $('body').value='Hello '+rr[0].customer+',\n\nPlease find your '+label.toLowerCase()+' attached. The balance due is '+money(accountBalance(rr))+'. Please let us know if you have any questions.\n\nThank you,\n'+current().name}catch{}
  }
- company.onchange=()=>{customerId='';for(const x of ['name','amount','to','subject','body','desc','due'])$(x).value='';type.value='none';configure()};
+ company.onchange=()=>{customerId='';selectedBillId='';for(const x of ['name','amount','to','subject','body','desc','due'])$(x).value='';type.value='none';configure()};
  auto.onchange=()=>{const st=current();if(!st||auto.disabled)return;const old=st.rfAutoEmailBills;st.rfAutoEmailBills=auto.checked;if(!save()){st.rfAutoEmailBills=old;auto.checked=!!old}
  $('state').textContent=auto.checked?'· ON':'· OFF';display()};
- customer.onchange=()=>{$('to').value='';$('name').value='';loadBills();fill();display()};
- inv.onchange=()=>{fill();display()};type.onchange=()=>{if(type.value==='new'){$('subject').value='';$('body').value=''}if(type.value==='none'){$('amount').value='';$('subject').value=subject;$('body').value=body}else fill();display()};
+ customer.onchange=()=>{selectedBillId='';$('to').value='';$('name').value='';loadBills();fill();display()};
+ inv.onchange=()=>{selectedBillId=inv.value;if(!inv.value){$('subject').value='';$('body').value=''}fill();display()};type.onchange=()=>{if(type.value==='new'){$('subject').value='';$('body').value=''}if(type.value==='none'){$('amount').value='';$('subject').value=subject;$('body').value=body}else fill();display()};
  $('body').onchange=()=>{if(type.value!=='none'||!auto.checked)return;
  const lines=val('body').split(/\r?\n/),extract=re=>lines.map(x=>x.match(re)?.[1]).filter(Boolean);
  const names=extract(/^\s*(?:customer|name)\s*:\s*(.+)$/i),amounts=extract(/^\s*(?:amount|new charge)\s*:\s*(.+)$/i);
