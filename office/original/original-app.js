@@ -1196,6 +1196,7 @@ function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
  const rr=accountRows(id),p=rr[0];if(!p)return;
  const emailAddress=selectedEmail||accountContactEmail(rr),phoneNumber=selectedPhone||rr.find(x=>x.phone)?.phone||p.phone||'';
  const draft=rfSmartContactDraft(rr,preferredType,'en'),blocked=draft.blocked;
+ if(preferredType==='email'){if(blocked)return alert('This account is on hold or disputed. Review it before contacting the customer.');if(!window.rfMailOwner)return alert('Email is available to the office owner only.');return rfComposeCompany(p.storeId,emailAddress,draft.subject,draft.body,id,'none','',true);}
  const details=rfAccountRecent(rr).slice(0,8);
  const historySummary=details.map(x=>[String(x.date||'').slice(0,19),x.type,x.status,x.note].filter(Boolean).join(' · ')).join('\n');
  let currentDraft=draft;
@@ -1210,6 +1211,7 @@ function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
  const language=document.createElement('select');language.innerHTML='<option value="en">English</option><option value="yi">American Yiddish · אידיש</option>';
  const recipient=document.createElement('input');recipient.type=preferredType==='text'?'tel':'email';recipient.value=preferredType==='text'?phoneNumber:emailAddress;recipient.placeholder=preferredType==='text'?'Customer phone number':'Customer email address';recipient.style.width='100%';
  const area=document.createElement('textarea');area.rows=preferredType==='text'?6:10;area.style.width='100%';
+ const docLabel=document.createElement('label');docLabel.textContent='Attachment (optional)';const docSelect=document.createElement('select');docSelect.add(new Option('Text only','none'));docSelect.add(new Option('Account statement image','statement'));for(const v of accountInvoices(rr).filter(v=>v.original>=0))docSelect.add(new Option('Invoice image · '+rfInvoiceLabel(v),v.rows[0].id));docLabel.append(docSelect);
  type.value=preferredType==='text'?'text':'email';
  const update=()=>{currentDraft=rfSmartContactDraft(rr,type.value,language.value);area.value=currentDraft.body;area.dir=language.value==='yi'?'rtl':'ltr';area.lang=language.value==='yi'?'yi':'en';note.textContent='Suggested from saved activity: '+(summaryLabels[currentDraft.reason]||'Account history')+'. Review before sending.';};
  type.onchange=()=>{recipient.type=type.value==='text'?'tel':'email';recipient.value=type.value==='text'?phoneNumber:emailAddress;recipient.placeholder=type.value==='text'?'Customer phone number':'Customer email address';update()};language.onchange=update;update();if(blocked){note.textContent='Account is marked disputed or on hold. Review the account before contacting the customer.';}
@@ -1220,10 +1222,19 @@ function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
  send.onclick=async()=>{if(blocked){alert('This account is on hold or disputed. Review before contacting the customer.');return}
  if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');const subjectLine=currentDraft.subject;if(!window.rfMailOwner){note.textContent='Only the office owner can open email drafts.';return}
  return rfComposeCompany(p.storeId,recipient.value,subjectLine,area.value,id)}
+ if(docSelect.value==='none'){await rfCopyAndOpenVoice(area,recipient.value,note,actions,id);return;}
+ const doc=docSelect.value,live=accountRows(id),st=store(p.storeId),rows=doc==='statement'?live:accountInvoices(live).find(v=>v.rows.some(r=>r.id===doc))?.rows;
+ if(!rows?.length||!st)return alert('Select a valid document.');
+ if(!rfVoiceBase()){await rfCopyAndOpenVoice(area,recipient.value,note,actions,id);return}
+ if(!rfLines(live).includes(rfVoiceRecipient(recipient.value)))return alert('Use a saved number on this account.');
  await rfCopyAndOpenVoice(area,recipient.value,note,actions,id);
+ try{const imageSet=await rfLetter(st,rows,doc==='statement',true);actions.querySelector('.rf-mms-docs')?.remove();const wrap=document.createElement('div');wrap.className='rf-mms-docs rf-voice-helper';const help=document.createElement('p');help.textContent='Download the image(s), then attach them in Google Voice and review before sending. Remitford cannot send MMS attachments through Google Voice automatically.';wrap.append(help);
+ for(const item of imageSet.images){const file=new Blob([Uint8Array.from(atob(item.content),c=>c.charCodeAt(0))],{type:'image/jpeg'}),url=URL.createObjectURL(file),link=document.createElement('a');link.className='light';link.download=item.name;link.href=url;link.textContent='Download '+item.name;wrap.append(link,document.createElement('br'));setTimeout(()=>URL.revokeObjectURL(url),300000);}
+ actions.append(wrap);if(imageSet.images.length===1)wrap.querySelector('a')?.click();
+ }catch(e){note.textContent='Image could not be prepared: '+e.message}
  };
  const call=document.createElement('button');call.className='light';call.textContent='Call';call.onclick=()=>{const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add a customer phone number first.');window.rfConfirmVoiceCall(number,p.storeId,id);note.textContent='Confirm the call in Google Voice.';};
- actions.append(close,copy,send,call);panel.append(title,note,historyPanel,recipient,language,area,actions);modal.append(panel);document.body.append(modal);
+ actions.append(close,copy,send,call);docSelect.onchange=()=>send.textContent=docSelect.value==='none'?'Copy text & open Google Voice':'Open Google Voice + prepare image';panel.append(title,note,historyPanel,recipient,language,docLabel,area,actions);modal.append(panel);document.body.append(modal);
 }
 
 function rfQuickSearch(){
@@ -1692,7 +1703,7 @@ function rfPdfPack(pages){
  const start=data.length;data+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF';
  return btoa(data);
 }
-async function rfLetter(st,rr,statement){
+async function rfLetter(st,rr,statement,asImages=false){
  const items=accountInvoices(rr),p=rr[0],first=items[0],total=statement?accountBalance(rr):first.balance;
  const c=document.createElement('canvas');c.width=1275;c.height=1650;
  const g=c.getContext('2d'),pages=[],blue='#14365b',aqua='#036a75',gray='#465e75',white='#ffffff';
@@ -1730,15 +1741,15 @@ async function rfLetter(st,rr,statement){
  for(const [label,key] of [['Billed including credits','original'],['Payments','paid'],['Adjustments','settlementReduction']]){
  const v=items.reduce((sum,x)=>sum+Math.round(num(x[key])*100),0)/100;if(v||key==='original'){txt(label,720,y,284,22,gray);txt(money(v),1187,y,182,24,blue,true,true);y+=43}}
  rect(700,y-25,497,75,'#eaf5f6');txt('Balance due',720,y+23,234,27,aqua,true);txt(money(total),1187,y+23,240,30,aqua,true,true);
- finish();return {name:title+'-'+(statement?today():(rfImportedRef(first)?(first.invoiceDate||today())+'-'+Math.round(first.original*100):String(first.invoice)).replace(/[^a-z0-9_-]/gi,'_').slice(0,50))+'.pdf',content:rfPdfPack(pages)}
+ finish();if(asImages)return {images:pages.map((jpg,i)=>({name:title+'-page-'+(i+1)+'.jpg',content:btoa(jpg)}))};return {name:title+'-'+(statement?today():(rfImportedRef(first)?(first.invoiceDate||today())+'-'+Math.round(first.original*100):String(first.invoice)).replace(/[^a-z0-9_-]/gi,'_').slice(0,50))+'.pdf',content:rfPdfPack(pages)}
 }
 
-window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind='none',selectedBillId=''){
+window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind='none',selectedBillId='',simpleAccount=false){
  if(window.rfReadOnly||!window.rfMailOwner)return alert('Email is available to the office owner only.');
  const d=document.createElement('dialog');d.className='rf-billing-mail';
  d.innerHTML='<style>.rf-billing-mail{box-sizing:border-box;width:min(680px,96vw);max-height:92vh;overflow:auto;padding:22px;border:0;border-radius:16px;color:#153756;background:white;box-shadow:0 15px 70px #1235}.rf-billing-mail::backdrop{background:#08254588}.rf-billing-mail label{display:block;font-size:13px;font-weight:600;margin:9px 0}.rf-billing-mail :is(input:not([type=checkbox]),textarea,select){width:100%;box-sizing:border-box;padding:9px;border:1px solid #bdcfde;border-radius:7px;font:15px Arial;color:#173955;background:#fff}.rf-billing-mail [hidden]{display:none!important}.rf-billing-mail .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}.rf-billing-mail button{margin:4px 5px 4px 0;padding:10px;border-radius:8px;cursor:pointer}.rf-billing-mail .hint{background:#edf6fc;padding:12px;font-size:14px;line-height:1.5;border-radius:8px}.rf-billing-mail h2{margin:0}.rf-billing-mail input[type=checkbox]{width:18px;height:18px;vertical-align:middle}</style>'+
  '<button id="exit" style="float:right">Close</button><h2>Email</h2><div class="duo"><label>Company<select id="company"></select></label><label>Document<select id="kind"><option value="none">Email only</option><option value="statement">Statement PDF</option><option value="invoice">Existing invoice PDF</option><option value="new">New invoice PDF</option></select></label></div>'+
- '<label class="hint"><input id="auto" type="checkbox"> Auto-create invoices for this company <span id="state"></span></label>'+
+ '<label class="hint" id="autoBox"><input id="auto" type="checkbox"> Auto-create invoices for this company <span id="state"></span></label><label id="langBox" hidden>Language<select id="mailLanguage"><option value="en">English</option><option value="yi">American Yiddish · אידיש</option></select></label>'+
  '<label id="pick">Customer<select id="customer"></select></label><label id="invs">Invoice<select id="inv"></select></label>'+
  '<div id="newdata"><div class="duo"><label>Customer name<input id="name" maxlength="160" dir="auto"></label><label>New charge ($)<input id="amount" inputmode="decimal"></label></div><div class="duo"><label>Invoice number<input id="number" maxlength="80"></label><label>Due date (optional)<input type="date" id="due"></label></div><label>Description<input id="desc" maxlength="300"></label></div>'+
  '<label>To<input type="email" id="to"></label><label>Subject<input id="subject" dir="auto"></label><label>Message<textarea rows="5" id="body" dir="auto"></textarea></label>'+
@@ -1750,11 +1761,11 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  let current=()=>store(company.value),group=()=>accountRows(customer.value),id=uid(),pending=null,busy=false,accepted=false,senders=[];
  for(const st of db.stores)company.add(new Option(st.name,st.id));
  if(!company.options.length)return alert('Add a company first.');
- if(sid)company.value=sid;else if(db.stores.length>1)company.add(new Option('Choose company','',true,true),0);
+ if(sid)company.value=sid;else if(db.stores.length>1)company.add(new Option('Choose company','',true,true),0);if(simpleAccount){company.disabled=true;show('autoBox',false);show('langBox',true);d.querySelector('h2').textContent='Email · '+(accountRows(customerId)[0]?.customer||'Customer');}
  for(const t of ['Mail app','Gmail','Microsoft 365','Outlook'])$('target').add(new Option(t,t));
  $('number').value='INV-'+id.toUpperCase();$('to').value=to;$('subject').value=subject;$('body').value=body;type.value=kind;
  function configure(){
- const st=current();auto.checked=!!st?.rfAutoEmailBills&&st.rfClientMode!=='CONNECTED';auto.disabled=!st||st.rfClientMode==='CONNECTED';
+ const st=current();auto.checked=!simpleAccount&&!!st?.rfAutoEmailBills&&st.rfClientMode!=='CONNECTED';auto.disabled=simpleAccount||!st||st.rfClientMode==='CONNECTED';
  $('state').textContent=auto.disabled?(st?'· Connected store, read only':'· Choose a company'):auto.checked?'· ON':'· OFF';
  $('target').value=rfDraftTarget(st);customer.replaceChildren(new Option('Choose customer',''));
  for(const g of accountGroups(db.payments.filter(x=>x.storeId===company.value)).values())customer.add(new Option(g[0].customer+' · '+(g[0].account||accountContactEmail(g)||''),g[0].id));
@@ -1768,7 +1779,7 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  for(const i of accountInvoices(rr))if(i.original>=0){inv.add(new Option(rfInvoiceLabel(i)+' · '+money(i.balance)+' due',i.rows[0].id));if(selectedBillId&&i.rows.some(r=>r.id===selectedBillId))inv.value=i.rows[0].id;}
  }
  function plan(){
- const st=current();if(!st)throw Error('Choose a company.');
+ const st=current();if(!st)throw Error('Choose a company.');if(simpleAccount)return null;
  if(auto.checked&&['none','new'].includes(type.value)&&(val('amount').trim()||type.value==='new')){
  const p=rfMailPlan(st,val('name'),val('to'),val('amount'),val('number'),val('desc'),val('due'),id);p.to=val('to').trim();return p}
  if(type.value==='new'&&!auto.checked)rfMailPlan(st,val('name'),val('to'),val('amount'),val('number'),val('desc'),val('due'),id);
@@ -1778,6 +1789,7 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  const st=current(),rr=group();if(!st)throw Error('Choose a company.');
  if(rr.length)rfCheckMailRows(rr);
  if(type.value==='none')return [];
+ if(type.value==='new'&&simpleAccount)throw Error('Use Add Bill separately; this email cannot create a charge.');
  if(type.value==='new')return [rfMailPlan(st,val('name'),val('to'),val('amount'),val('number'),val('desc'),val('due'),id).row];
  if(!rr.length||rr[0].storeId!==st.id)throw Error('Select the customer first.');
  if(type.value==='statement')return rr;
@@ -1785,25 +1797,26 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  }
  function display(){
  const mode=type.value,existing=['invoice','statement'].includes(mode);
- show('pick',existing);show('invs',mode==='invoice');show('newdata',mode==='new'||(!existing&&auto.checked));show('docs',mode!=='none');
+ show('pick',existing&&!simpleAccount);show('invs',mode==='invoice');show('newdata',!simpleAccount&&(mode==='new'||(!existing&&auto.checked)));show('docs',mode!=='none');
  $('draft').textContent=mode==='none'?'Open draft':'Download PDF + open draft';
  $('send').textContent=mode==='none'?'Send directly':'Send with PDF';
- $('kind').querySelector('[value=new]').disabled=current()?.rfClientMode==='CONNECTED';
+ $('kind').querySelector('[value=new]').disabled=simpleAccount||current()?.rfClientMode==='CONNECTED';
  try{
  const p=plan();source();
  $('summary').textContent=(existing?'Resend only. No new charge.':p?(p.existing?'Existing account · ':'New account · ')+p.row.customer+' · '+money(p.row.owed)+' will be recorded after sending.':mode==='new'?'PDF only. Auto is off. No invoice will be saved.':auto.checked?'Enter a name and new charge above, or use separate Customer: and Amount: lines. Leave the amount empty for no charge.':'No new charge.')+(mode==='none'?'':' Direct send attaches the PDF. A webmail draft requires manual attachment.');
  }catch(e){$('summary').textContent=e.message}
  }
  function fill(){
+ if(simpleAccount&&type.value==='none'){const d=rfSmartContactDraft(group(),'email',val('mailLanguage'));$('subject').value=d.subject;$('body').value=d.body;return}
  try{const rr=source();if(!rr.length)return;const statement=type.value==='statement',label=statement?'Account statement':rfInvoiceDocumentRef(accountInvoices(rr)[0]);
  $('subject').value=label+' — '+current().name;
- $('body').value='Hello '+rr[0].customer+',\n\nPlease find your '+label.toLowerCase()+' attached. The balance due is '+money(accountBalance(rr))+'. Please let us know if you have any questions.\n\nThank you,\n'+current().name}catch{}
+ $('body').value=simpleAccount&&val('mailLanguage')==='yi'?'א גוטן '+rr[0].customer+',\n\n דא איז אייער '+(statement?'סטעיטמענט':'ביל')+' פון '+current().name+'. אייער באלאנס איז '+money(accountBalance(rr))+'. פאר סיי וועלכע פראגעס, ביטע פארבינדט זיך מיט אונז.\n\nא דאנק,\n'+current().name:'Hello '+rr[0].customer+',\n\nPlease find your '+label.toLowerCase()+' attached. The balance due is '+money(accountBalance(rr))+'. Please let us know if you have any questions.\n\nThank you,\n'+current().name}catch{}
  }
  company.onchange=()=>{customerId='';selectedBillId='';for(const x of ['name','amount','to','subject','body','desc','due'])$(x).value='';type.value='none';configure()};
  auto.onchange=()=>{const st=current();if(!st||auto.disabled)return;const old=st.rfAutoEmailBills;st.rfAutoEmailBills=auto.checked;if(!save()){st.rfAutoEmailBills=old;auto.checked=!!old}
  $('state').textContent=auto.checked?'· ON':'· OFF';display()};
  customer.onchange=()=>{selectedBillId='';$('to').value='';$('name').value='';loadBills();fill();display()};
- inv.onchange=()=>{selectedBillId=inv.value;if(!inv.value){$('subject').value='';$('body').value=''}fill();display()};type.onchange=()=>{if(type.value==='new'){$('subject').value='';$('body').value=''}if(type.value==='none'){$('amount').value='';$('subject').value=subject;$('body').value=body}else fill();display()};
+ inv.onchange=()=>{selectedBillId=inv.value;if(!inv.value){$('subject').value='';$('body').value=''}fill();display()};type.onchange=()=>{if(type.value==='new'){$('subject').value='';$('body').value=''}if(type.value==='none'){$('amount').value='';if(simpleAccount)fill();else{$('subject').value=subject;$('body').value=body}}else fill();display()};$('mailLanguage').onchange=()=>{fill();display()};
  $('body').onchange=()=>{if(type.value!=='none'||!auto.checked)return;
  const lines=val('body').split(/\r?\n/),extract=re=>lines.map(x=>x.match(re)?.[1]).filter(Boolean);
  const names=extract(/^\s*(?:customer|name)\s*:\s*(.+)$/i),amounts=extract(/^\s*(?:amount|new charge)\s*:\s*(.+)$/i);
@@ -1811,7 +1824,7 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  for(const key of ['name','amount','number','due','desc'])$(key).onchange=()=>{if(type.value==='new')fill();display()};
  d.oninput=()=>{if(!pending)display()};
  function lock(on){for(const el of d.querySelectorAll('input,textarea,select,button'))if(!['exit','confirmSent','cancelSent','pdf','download','copy'].includes(el.id))el.disabled=on;
- if(!on)auto.disabled=!current()||current().rfClientMode==='CONNECTED'}
+ if(!on){auto.disabled=simpleAccount||!current()||current().rfClientMode==='CONNECTED';if(simpleAccount)company.disabled=true}}
  function close(){if(busy||pending&&!confirm('Close without saving the pending invoice?'))return;d.remove();if(accepted)render()}
  $('exit').onclick=close;d.oncancel=e=>{e.preventDefault();close()};
  function finalize(){
