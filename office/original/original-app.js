@@ -1166,40 +1166,41 @@ async function rfCopyAndOpenVoice(area,raw,note,container,customerId){
  note.textContent='Text draft only. Confirm the recipient in Voice.';
 }
 
+function rfSmartContactDraft(rr,mode='text',language='en'){
+ const p=rr[0]||{},company=stName(p.storeId)||'the company',name=p.contact||p.customer||'',balance=money(accountBalance(rr)),w=rr.find(x=>x.workflow)?.workflow||{},smart=smartMeta(rr);
+ const meaningful=[...(w.history||[]).map(e=>({...e,_kind:'log'})),...(smart.notes||[]).map(e=>({...e,_kind:'note'}))].filter(e=>e.date||e.note||e.result).sort((x,y)=>(Date.parse(y.date)||0)-(Date.parse(x.date)||0));
+ const latest=meaningful[0]||{},recent=meaningful.slice(0,5),latestText=String(latest.result||latest.type||'')+' '+String(latest.note||''),comm=rr.flatMap(x=>x.rfEvents||[]).filter(e=>e.date).sort((x,y)=>(Date.parse(y.date)||0)-(Date.parse(x.date)||0))[0]||{};
+ const status=(Date.parse(comm.date)||0)>=(Date.parse(latest.date)||0)?(String(comm.type||'')+' '+String(comm.status||'')).toLowerCase():'',outcome=latestText.toLowerCase();
+ const priorDispute=recent.some(e=>/disput|wrong amount|incorrect balance|not mine|טעות|נישט ריכטיג/i.test(String(e.result||'')+' '+String(e.note||'')));
+ const blocked=!!w.hold||smart.flag==='Disputed'||smart.flag==='Do Not Contact'||priorDispute;
+ const next=w.due||rr.map(r=>r.nextCall).filter(Boolean).sort()[0]||'';
+ const nextLabel=/^\d{4}-\d{2}-\d{2}$/.test(next)?next:'';
+ const lastPay=rr.filter(x=>num(x.paid)>0&&cleared(x.status)).sort((x,y)=>(Date.parse(y.date)||0)-(Date.parse(x.date)||0))[0];
+ const recentPay=lastPay&&Number.isFinite(Date.parse(lastPay.date))&&Date.now()-Date.parse(lastPay.date)>=0&&Date.now()-Date.parse(lastPay.date)<7*86400000;
+ let reason='general',en='',yi='',subjectEn='Account follow-up',subjectYi='וועגן אייער קאנטע';
+ const payPrompt='Please contact us if you have questions or would like to make a payment. Thank you.';
+ const payPromptYi='פאר סיי וועלכע פראגעס אדער צו באצאלן, ביטע פארבינדט זיך מיט אונז. א דאנק!';
+ if(blocked){reason='review';subjectEn='Account review';subjectYi='נאכקוקן אייער קאנטע';en='We are reviewing your account with '+company+'. We will follow up once the details have been checked. Thank you.';yi='מיר קוקן נאך אייער קאנטע ביי '+company+'. מיר וועלן זיך פארבינדן מיט אייך נאכדעם וואס מיר האבן אלעס נאכגעקוקט. א דאנק!';}
+ else if(accountBalance(rr)<=0){reason='paid';subjectEn='Balance confirmation';subjectYi='אייער באלאנס';en='Our records currently show no outstanding balance with '+company+'. Thank you.';yi='לויט אונזערע פארשרייבונגען איז יעצט נישט דא קיין אפענע באלאנס ביי '+company+'. א דאנק!';}
+ else if(/already paid|paid in full|payment sent|says.*paid|שוין באצאלט/.test(outcome)){reason='payment-review';subjectEn='Payment verification';subjectYi='נאכקוקן די באצאלונג';en='Thank you for the update about your payment to '+company+'. We are checking our records. If available, please share the payment date or confirmation so we can match it correctly. Thank you.';yi='א דאנק פארן לאזן וויסן וועגן דער באצאלונג ביי '+company+'. מיר וועלן עס נאכקוקן. אויב מעגליך, ביטע לאזט אונז וויסן דעם דאטום אדער א באשטעטיגונג, כדי מיר זאלן עס קענען צופאסן צום חשבון. א דאנק!';}
+ else if(/needs (?:invoice|statement)|requested (?:invoice|statement)|send (?:invoice|statement)/.test(outcome)){reason='statement';subjectEn='Statement follow-up';subjectYi='וועגן דעם חשבון';en='We are following up on your request for account details from '+company+'. Your current outstanding balance is '+balance+'. Please let us know if you need a specific invoice or statement. Thank you.';yi='מיר קומען צוריק צו אייך וועגן די פרטים פונעם חשבון ביי '+company+'. אייער יעצטיגע באלאנס איז '+balance+'. אויב איר דארפט א געוויסן ביל אדער סטייטמענט, ביטע לאזט אונז וויסן. א דאנק!';}
+ else if((w.promise||/promise to pay|payment promised|waiting for check/.test(outcome))&&nextLabel){reason='promise';subjectEn='Payment follow-up';subjectYi='וועגן דער באצאלונג';en='Following up on the payment we discussed for '+nextLabel+' with '+company+'. Your current balance is '+balance+'. If your plans have changed, please let us know. Thank you.';yi='מיר פרעגן זיך נאך וועגן דער באצאלונג וואס מיר האבן אפגערעדט אויף '+nextLabel+' ביי '+company+'. אייער יעצטיגע באלאנס איז '+balance+'. אויב עפעס האט זיך געטוישט, ביטע לאזט אונז וויסן. א דאנק!';}
+ else if(/asked to call back|call back|callback|reschedule|next week|next month|צוריקרופן/.test(outcome)){reason='callback';en='We are following up with you as discussed regarding your balance of '+balance+' with '+company+'. Please let us know when it would be convenient to speak. Thank you.';yi='מיר פרעגן זיך נאך ווי מיר האבן זיך אפגערעדט, וועגן אייער באלאנס פון '+balance+' ביי '+company+'. ביטע לאזט אונז וויסן ווען ס׳איז א גוטע צייט צו רעדן. א דאנק!';}
+ else if(/no answer|left voicemail|busy|call disconnected/.test(outcome)||(/call/.test(status)&&/no-answer|busy/.test(status))){reason='missed-call';en='We tried calling you regarding your balance with '+company+'. Your current balance is '+balance+'. '+payPrompt;yi='מיר האבן אייך פרובירט צו רופן וועגן אייער חשבון ביי '+company+'. אייער באלאנס איז '+balance+'. '+payPromptYi;}
+ else if(recentPay){reason='recent-payment';en='Thank you for your recent payment to '+company+'. Your remaining balance is '+balance+'. '+payPrompt;yi='א דאנק פאר אייער לעצטע באצאלונג ביי '+company+'. אייער איבעריגע באלאנס איז '+balance+'. '+payPromptYi;}
+ else {en='This is '+company+' following up regarding your account. Your balance is '+balance+'. '+payPrompt;yi='דאס איז '+company+'. מיר פרעגן זיך נאך וועגן אייער חשבון. אייער באלאנס איז '+balance+'. '+payPromptYi;}
+ const isYi=language==='yi',greeting=(isYi?'א גוטן':'Hello')+(name?' '+name:'')+',';
+ return {reason,blocked,subject:(isYi?subjectYi:subjectEn)+' — '+company,body:greeting+(mode==='text'?' ':'\n\n')+(isYi?yi:en)+(mode==='email'?'\n\n'+company:'')};
+}
 function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
  const rr=accountRows(id),p=rr[0];if(!p)return;
- const company=stName(p.storeId)||'the company',balance=money(accountBalance(rr));
  const emailAddress=selectedEmail||accountContactEmail(rr),phoneNumber=selectedPhone||rr.find(x=>x.phone)?.phone||p.phone||'';
- const invoices=accountInvoices(rr);const ledger=invoices.slice(0,15).map(x=>({invoice:x.invoice,date:x.invoiceDate,original:x.original,paid:x.paid,balance:x.balance}));
- const ledgerEn=ledger.map(x=>'Invoice '+x.invoice+(x.date?' ('+x.date+')':'')+': billed '+money(x.original)+', paid '+money(x.paid)+', remaining '+money(x.balance)).join('\n');
- const ledgerYi=ledger.map(x=>'ביל '+x.invoice+(x.date?' ('+x.date+')':'')+': אריגינעל '+money(x.original)+', באצאלט '+money(x.paid)+', איבעריג '+money(x.balance)).join('\n');
- const totalPaid=invoices.reduce((a,x)=>a+x.paid,0);
- const greeting='Hello '+(p.contact||p.customer||'')+',';
- const subject='Account follow-up - '+company;
- const body=greeting+'\n\nWe are following up regarding the outstanding balance of '+balance+' on your account with '+company+'. Please contact us to discuss payment or let us know if any information needs review.\n\nThank you,\n'+company;
- const textBody=greeting+' This is '+company+' following up regarding your outstanding balance of '+balance+'. Please contact us with questions or to discuss payment. Thank you.';
- const w=rr.find(x=>x.workflow)?.workflow||{},history=(w.history||[]).slice(-4),smart=smartMeta(rr);
- const last=history.length?history[history.length-1]:null;
- const lastNote=String(last?.note||smart.notes?.slice(-1)[0]?.note||'').trim().slice(0,500);
- const timeline=smartTimeline(rr).filter(x=>x.date||x.note).slice(0,12);
- const details=timeline.map(x=>({date:String(x.date||'').slice(0,20),type:String(x.type||'Activity').slice(0,90),note:String(x.note||'').replace(/[\\r\\n]+/g,' ').slice(0,240)}));
- const historySummary=details.slice(0,5).map(x=>(x.date?x.date+' — ':'')+x.type+(x.note?': '+x.note:'')).join('\\n');
- const noteText=details.filter(x=>x.note).slice(0,5).map(x=>x.note).join(' ').toLowerCase();
- const disputed=/disput|wrong amount|incorrect|not mine|טעות|נישט ריכטיג/.test(noteText);
- const alreadyPaid=/already paid|paid in full|payment sent|שוין באצאלט/.test(noteText);
- const waiting=/call back|follow up|next week|next month|צוריקרופן/.test(noteText);
- const historyPrompt=disputed?'A prior note may mention a dispute; verify it before requesting payment.':alreadyPaid?'A prior note may say payment was sent; verify the payment before following up.':waiting?'A prior note mentions a future follow-up; review the agreed timing.':'Review the latest notes before sending.';
-
- const nextDate=w.due||rr.map(x=>x.nextCall).filter(Boolean).sort()[0]||'';
- const blocked=!!w.hold||smart.flag==='Disputed'||smart.flag==='Do Not Contact'||disputed;
- const contextEn=last?'Our last recorded contact ('+String(last.date||'')+') was marked '+String(last.result||'')+'. ':'';
- const promiseEn=w.promise&&nextDate?'Our records show a payment was promised for '+nextDate+'. ':'';
- const contextYi=last?'מיר האבן געהאט א פארשריבענע נאכפאלגונג דעם '+String(last.date||'')+'. ':'';
- const promiseYi=w.promise&&nextDate?'מיר האבן זיך געהאט אפגערעדט וועגן א באצאלונג ביז '+nextDate+'. ':'';
- const yiGreeting='א גוטן '+(p.contact||p.customer||'')+',';
- const extraYi=alreadyPaid?'אויב איר האט שוין געשיקט די באצאלונג, ביטע לאזט אונז וויסן כדי מיר זאלן עס קענען נאכקוקן. ':waiting?'מיר פרעגן נאר נאך ווי מיר האבן זיך געהאט אפגערעדט. ':'';
- const yiddishEmail=yiGreeting+'\n\nמיר ווילן זיך נאר נאכפרעגן וועגן דעם באלאנס פון '+balance+' ביי '+company+'. '+contextYi+promiseYi+extraYi+'קענט איר אונז ביטע לאזן וויסן ווען עס וועט אייך זיין מעגליך צו באצאלן? אויב איר האט שוין באצאלט, אדער עפעס איז נישט קלאר, לאזט אונז וויסן. מיר וועלן עס גערן נאכקוקן.\n\nא גרויסן דאנק,\n'+company;
- const yiddishText=yiGreeting+' מיר שרייבן אייך וועגן דעם אפענעם באלאנס פון '+balance+' ביי '+company+'. '+contextYi+promiseYi+'קענט איר אונז ביטע לאזן וויסן ווען עס וועט אייך זיין מעגליך צו באצאלן? אויב איר האט שוין באצאלט, לאזט אונז וויסן. א גרויסן דאנק!';
+ const draft=rfSmartContactDraft(rr,preferredType,'en'),blocked=draft.blocked;
+ const details=rfAccountRecent(rr).slice(0,8);
+ const historySummary=details.map(x=>[String(x.date||'').slice(0,19),x.type,x.status,x.note].filter(Boolean).join(' · ')).join('\n');
+ let currentDraft=draft;
+ const summaryLabels={review:'Account needs review',paid:'No balance due','payment-review':'Customer reported a payment',statement:'Customer requested account details',promise:'Payment promise',callback:'Callback requested','missed-call':'Previous call unanswered','recent-payment':'Recent payment',general:'General account reminder'};
+ const historyPrompt='Suggested from latest saved activity: '+(summaryLabels[draft.reason]||'Account history')+'.';
  const modal=document.createElement('div');modal.className='modalbg show';
  const panel=document.createElement('div');panel.className='modal';
  const title=document.createElement('h2');title.textContent='Message · '+p.customer;
@@ -1208,16 +1209,16 @@ function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
  const type=document.createElement('select');type.innerHTML='<option value="email">Email</option><option value="text">Text</option>';
  const language=document.createElement('select');language.innerHTML='<option value="en">English</option><option value="yi">American Yiddish · אידיש</option>';
  const recipient=document.createElement('input');recipient.type=preferredType==='text'?'tel':'email';recipient.value=preferredType==='text'?phoneNumber:emailAddress;recipient.placeholder=preferredType==='text'?'Customer phone number':'Customer email address';recipient.style.width='100%';
- const area=document.createElement('textarea');area.rows=14;area.style.width='100%';
+ const area=document.createElement('textarea');area.rows=preferredType==='text'?6:10;area.style.width='100%';
  type.value=preferredType==='text'?'text':'email';
- const update=()=>{const yi=language.value==='yi';const enExtra=contextEn+promiseEn+(alreadyPaid?'Please confirm whether your recent payment has been received. ':waiting?'We are following up as noted in our previous contact. ':'');const base=type.value==='text'?(yi?yiddishText:textBody+' '+enExtra):(yi?yiddishEmail:body.replace('Please contact us to discuss payment',enExtra+'Please contact us to discuss payment'));area.value=base+(yi?'\n\nפירוט פון חשבון:\n':'\n\nAccount details:\n')+(yi?ledgerYi:ledgerEn)+(yi?'\nשוין באצאלט: ':'\nTotal paid: ')+money(totalPaid)+(yi?'\nאיבעריגער באלאנס: ':'\nRemaining balance: ')+balance;area.dir=yi?'rtl':'ltr';area.lang=yi?'yi':'en'};
+ const update=()=>{currentDraft=rfSmartContactDraft(rr,type.value,language.value);area.value=currentDraft.body;area.dir=language.value==='yi'?'rtl':'ltr';area.lang=language.value==='yi'?'yi':'en';note.textContent='Suggested from saved activity: '+(summaryLabels[currentDraft.reason]||'Account history')+'. Review before sending.';};
  type.onchange=()=>{recipient.type=type.value==='text'?'tel':'email';recipient.value=type.value==='text'?phoneNumber:emailAddress;recipient.placeholder=type.value==='text'?'Customer phone number':'Customer email address';update()};language.onchange=update;update();if(blocked){note.textContent='Account is marked disputed or on hold. Review the account before contacting the customer.';}
  const actions=document.createElement('div');actions.className='modalactions';
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>modal.remove();
  const copy=document.createElement('button');copy.className='light';copy.textContent='Copy';copy.onclick=async()=>{if(await rfCopyTextArea(area))copy.textContent='Copied';else note.textContent='Message selected. Press Ctrl+C to copy.'};
  const send=document.createElement('button');send.className='primary';send.textContent=preferredType==='text'?'Copy text & open Google Voice':'Review email & PDF';
  send.onclick=async()=>{if(blocked){alert('This account is on hold or disputed. Review before contacting the customer.');return}
- if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');const subjectLine=language.value==='yi'?'וועגן אייער קאנטע - '+company:subject;if(!window.rfMailOwner){note.textContent='Only the office owner can open email drafts.';return}
+ if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');const subjectLine=currentDraft.subject;if(!window.rfMailOwner){note.textContent='Only the office owner can open email drafts.';return}
  return rfComposeCompany(p.storeId,recipient.value,subjectLine,area.value,id)}
  await rfCopyAndOpenVoice(area,recipient.value,note,actions,id);
  };
