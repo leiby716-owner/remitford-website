@@ -868,7 +868,7 @@ function voicePicker(number='',preferredStore='',id=''){
  button(d,'Change account',()=>{d.close();setupVoice(()=>voicePicker(number,preferredStore,id))});
  button(d,'Cancel',()=>d.close());d.showModal();
 }
-window.rfConfirmVoiceCall=voicePicker;
+window.rfConfirmVoiceCall=(number='',sid='',id='')=>window.rfMailOwner&&!window.rfReadOnly?rfOfficePhone(id,number,'',sid):voicePicker(number,sid,id);
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-rf-dial]');if(!a)return;e.preventDefault();e.stopImmediatePropagation();const n=a.dataset.rfDial;voicePicker(n||'')},true);
 const valid=x=>/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x||'');
 function dialog(title){let d=document.createElement('dialog');d.className='rf-mail-dialog';let h=document.createElement('h2');h.textContent=title;d.append(h);document.body.append(d);d.addEventListener('close',()=>d.remove());return d}
@@ -1075,10 +1075,11 @@ function rfDraftMessage(id,preferredType,selectedPhone,selectedEmail){
  const actions=document.createElement('div');actions.className='modalactions';
  const close=document.createElement('button');close.className='light';close.textContent='Close';close.onclick=()=>modal.remove();
  const copy=document.createElement('button');copy.className='light';copy.textContent='Copy';copy.onclick=async()=>{if(await rfCopyTextArea(area))copy.textContent='Copied';else note.textContent='Message selected. Press Ctrl+C to copy.'};
- const send=document.createElement('button');send.className='primary';send.textContent=preferredType==='text'?'Copy text & open Google Voice':'Review email & PDF';
+ const send=document.createElement('button');send.className='primary';send.textContent=preferredType==='text'?(window.rfMailOwner?'Open Twilio text':'Copy text & open Google Voice'):'Review email & PDF';
  send.onclick=async()=>{if(blocked){alert('This account is on hold or disputed. Review before contacting the customer.');return}
  if(type.value==='email'){if(!recipient.value.trim())return alert('Enter the customer email address first.');const subjectLine=language.value==='yi'?'וועגן אייער קאנטע - '+company:subject;if(!window.rfMailOwner){note.textContent='Only the office owner can open email drafts.';return}
  return rfComposeCompany(p.storeId,recipient.value,subjectLine,area.value,id)}
+ if(window.rfMailOwner){modal.remove();return rfOfficePhone(id,recipient.value,area.value,p.storeId)}
  await rfCopyAndOpenVoice(area,recipient.value,note,actions,id);
  };
  const call=document.createElement('button');call.className='light';call.textContent='Call';call.onclick=()=>{if(window.rfMailOwner)return rfOfficePhone(id,phoneNumber,'',p.storeId);const number=String(phoneNumber||recipient.value||'').replace(/[^0-9+]/g,'');if(!number)return alert('Add a customer phone number first.');window.rfConfirmVoiceCall(number,p.storeId,id);note.textContent='Confirm the call in Google Voice.';};
@@ -1725,15 +1726,15 @@ function rfRecordEvent(p,ev){
 }
 function rfOfficePhone(id='',phone='',message='',sid=''){
  if(window.rfReadOnly)return alert('Calling is not available in read-only mode.');
- const p=id?accountRows(id)[0]:null;return window.rfConfirmVoiceCall(phone||p?.phone||'',sid||p?.storeId,id);
- /* Legacy Twilio panel retained below for possible future reactivation. */
+ const p=id?accountRows(id)[0]:null;if(!window.rfMailOwner)return voicePicker(phone||p?.phone||'',sid||p?.storeId,id);
+ if(!phone&&p)phone=p.phone||'';
  if(!window.rfMailOwner||window.rfReadOnly)return alert('Only the owner can use connected communications.');
  const groups=[...accountGroups(db.payments).values()];
  const d=document.createElement('dialog');d.className='rf-mail-dialog';d.style.cssText='width:min(920px,96vw);max-height:92vh;overflow:auto;padding:20px';
- d.innerHTML='<style>.rf-comms{display:grid;grid-template-columns:1fr 1fr;gap:18px}.rf-comms input[type=checkbox]{width:auto;margin-right:7px}.rf-comms button{margin:4px 3px 4px 0}.rf-comms article{padding:12px;border-bottom:1px solid #d9e3ef;overflow-wrap:anywhere;white-space:pre-wrap}.rf-comms small{display:block;color:#546981}.rf-comms details{margin:10px 0}.rf-comms summary{cursor:pointer;font-weight:600}@media(max-width:720px){.rf-comms{grid-template-columns:1fr}}</style><button id="exit" class="light" style="float:right">Close</button><h2>Communications</h2><p id="cap" class="hint">Checking Twilio…</p><button class="light mini" id="recheck">Check connection</button><div class="rf-comms"><section><label>Find customer<input id="search" type="search" placeholder="Name or phone"></label><select id="who" aria-label="Account"></select><label>Customer number<select id="number"></select></label><label>Your callback number<input id="agent" type="tel" placeholder="Your own phone"></label><small>Twilio calls you first. Answer to connect to the customer. Both legs may incur charges.</small><details><summary>Recording &amp; AI</summary><label><input id="record" type="checkbox">All parties already consented to recording this call</label><label><input id="ai" type="checkbox">Transcribe and summarize using OpenAI after the call</label><small>Additional charges may apply. Keep this panel open through processing.</small></details><button class="primary" id="dial">Call with Twilio</button><button id="stop" class="red" hidden>End call</button><hr><label>Text service<select id="provider"><option>Twilio</option><option>Telnyx</option></select></label><textarea id="text" dir="auto" rows="4" placeholder="English or אידיש" maxlength="1500"></textarea><details><summary>Add picture</summary><input id="media" placeholder="Public HTTPS image URL"><small>Use only non-confidential images.</small></details><label><input type="checkbox" id="consent">Eligible first-party message with recipient opt-in and approved sender. No third-party collections.</label><button class="primary" id="sms">Send text</button><button class="light" id="email">Email</button><button class="light" id="statement">Statement</button><button class="light" id="invoice">Invoice</button><p id="out" role="status"></p></section><section><h3>Customer history</h3><label><input type="checkbox" id="sync">Refresh Twilio history every minute while open</label><button id="refresh" class="light">Refresh history</button><small id="histStatus"></small><div id="history"></div></section></div>';
+ d.innerHTML='<style>.rf-comms{display:grid;grid-template-columns:1fr 1fr;gap:18px}.rf-comms input[type=checkbox]{width:auto;margin-right:7px}.rf-comms button{margin:4px 3px 4px 0}.rf-comms article{padding:12px;border-bottom:1px solid #d9e3ef;overflow-wrap:anywhere;white-space:pre-wrap}.rf-comms small{display:block;color:#546981}.rf-comms details{margin:10px 0}.rf-comms summary{cursor:pointer;font-weight:600}@media(max-width:720px){.rf-comms{grid-template-columns:1fr}}</style><button id="exit" class="light" style="float:right">Close</button><h2>Communications</h2><p id="cap" class="hint">Checking Twilio trial…</p><button class="light mini" id="recheck">Check connection</button><button class="light mini" id="fallback">Open Google Voice instead</button><div class="rf-comms"><section><label>Find customer<input id="search" type="search" placeholder="Name or phone"></label><select id="who" aria-label="Account"></select><label>Customer number<select id="number"></select></label><label>Your callback number<input id="agent" type="tel" placeholder="Your own phone"></label><small>Twilio calls you first. Answer to connect to the customer. Both legs may incur charges.</small><details><summary>Recording &amp; AI</summary><label><input id="record" type="checkbox">All parties already consented to recording this call</label><label><input id="ai" type="checkbox">Transcribe and summarize using OpenAI after the call</label><small>Additional charges may apply. Keep this panel open through processing.</small></details><button class="primary" id="dial">Call with Twilio</button><button id="stop" class="red" hidden>End call</button><hr><label>Text service<select id="provider"><option>Twilio</option><option>Telnyx</option></select></label><textarea id="text" dir="auto" rows="4" placeholder="English or אידיש" maxlength="1500"></textarea><details><summary>Add picture</summary><input id="media" placeholder="Public HTTPS image URL"><small>Use only non-confidential images.</small></details><label><input type="checkbox" id="consent">Eligible first-party message with recipient opt-in and approved sender. No third-party collections.</label><button class="primary" id="sms">Send text</button><button class="light" id="email">Email</button><button class="light" id="statement">Statement</button><button class="light" id="invoice">Invoice</button><p id="out" role="status"></p></section><section><h3>Customer history</h3><label><input type="checkbox" id="sync">Refresh Twilio history every minute while open</label><button id="refresh" class="light">Refresh history</button><small id="histStatus"></small><div id="history"></div></section></div>';
  const $=k=>d.querySelector('#'+k),v=k=>$(k).value,status=t=>$('out').textContent=t;
  const rows=()=>accountRows(v('who')),client=()=>rows()[0];
- let calls=null,remote=[],busy=false,active=false,timer,checking=false;
+ let calls=null,remote=[],busy=false,active=false,timer,checking=false,voiceReady=false,smsReady=false;
  function options(){
  const q=v('search').trim().toLowerCase(),target=rfNumber(phone);
  $('who').replaceChildren(new Option('Choose account',''));
@@ -1784,9 +1785,9 @@ function rfOfficePhone(id='',phone='',message='',sid=''){
  if(calls?.id===event.id)calls=updated;draw()
  }catch(e){status(e.message)}finally{checking=false}
  }
- function freeze(yes){for(const k of ['dial','sms','search','who','number','provider','agent'])$(k).disabled=yes}
+ function freeze(yes){for(const k of ['search','who','number','provider','agent'])$(k).disabled=yes;$('dial').disabled=yes||!voiceReady;$('sms').disabled=yes||!smsReady;}
  async function contact(call){
- if(busy||active)return;
+ if(busy||active)return;if(call&&!voiceReady||!call&&!smsReady)return status('Verify the Twilio trial connection first.');
  try{
  const p=client(),to=v('number'),agent=rfNumber(v('agent'));if(!p||!to)throw Error('Select a customer with a saved US number.');rfCheckMailRows(rows());
  const record=$('record').checked,ai=$('ai').checked;
@@ -1811,13 +1812,13 @@ function rfOfficePhone(id='',phone='',message='',sid=''){
  const interval=setInterval(()=>{if(!d.isConnected){clearInterval(interval);clearInterval(timer)}else if($('sync').checked)refresh()},60000);
  function exit(){if(busy||active&&!confirm('The call will continue. Automatic updates will stop until you update this call from history. Close?'))return;clearInterval(interval);clearInterval(timer);d.remove()}
  $('exit').onclick=exit;d.oncancel=e=>{e.preventDefault();exit()};
- document.body.append(d);d.showModal();options();
+ document.body.append(d);d.showModal();options();freeze(false);$('fallback').onclick=()=>{const who=client(),n=v('number')||phone;if(busy||active)return;exit();voicePicker(n,who?.storeId||sid,who?.id||id)};
  async function checkLine(){
- $('cap').textContent='Checking Twilio…';$('recheck').disabled=true;
+ $('cap').textContent='Checking Twilio trial…';$('recheck').disabled=true;voiceReady=false;smsReady=false;freeze(active);
  try{const r=await rfMailRequest({action:'capabilities'}),caps=r.features;
  $('cap').textContent=r.info+(caps?' · '+r.line+' · Voice '+(caps.voice?'enabled':'unavailable')+' · SMS '+(caps.sms?'enabled':'unavailable')+' · MMS '+(caps.mms?'enabled':'unavailable'):'');
- $('cap').style.color=caps?'#165b45':'#a32323';$('provider').options[1].disabled=!r.telnyx}
- catch(e){$('cap').textContent=e.message}finally{$('recheck').disabled=false}
+ voiceReady=!!(r.trial&&caps?.voice);smsReady=!!(r.trial&&caps?.sms);$('cap').style.color=(voiceReady||smsReady)?'#165b45':'#a32323';$('provider').value='Twilio';$('provider').options[1].disabled=true;$('fallback').hidden=voiceReady}
+ catch(e){$('cap').textContent=e.message}finally{$('recheck').disabled=false;freeze(active)}
  }
  $('recheck').onclick=checkLine;checkLine()
 }
