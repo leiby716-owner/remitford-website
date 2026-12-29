@@ -1,7 +1,7 @@
 {
   "format": "remitford-office-version-v1",
-  "summary": "Reuse existing Sola, other payment provider, and Google Voice tabs during the current Office session",
-  "updated": "2026-12-29T20:07:07.070Z",
-  "sourceHash": "80ded3c6786e24ffe1f4c8b37f778ac826af161baf0b554840cecccdba541281",
-  "previousCommit": "2dc3d6dfaacb4bbcb57191f4649f80a9535d9097"
+  "summary": "Open payment websites and Google Voice reliably; let the browser reuse named tabs or create a new tab",
+  "updated": "2026-12-29T20:10:10.330Z",
+  "sourceHash": "823be3e23ade133245d60c6fb8909bc462dbdd55b18f7401a8d71229d20297b3",
+  "previousCommit": "a9bd7fb36400d8c0152b95f07a02104efaaa8fa2"
 }
