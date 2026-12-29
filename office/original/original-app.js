@@ -278,6 +278,12 @@ function rfCompanyPayTarget(st,scheduled){
 }
 const rfPaymentProviderWindows=new Map();
 function rfOpenPaymentProviderOnce(url){
+ const address=new URL(url);const key=address.origin.replace(/[^a-z0-9]/gi,'_');
+ const tab=window.open(url,'RemitfordPayment_'+key);
+ if(!tab){alert('Your browser blocked the payment website. Allow pop-ups for Remitford and try again.');return false}
+ try{tab.opener=null;tab.focus()}catch{}return true;
+}
+function rfOldPaymentProviderOnce(url){
  const parsed=new URL(url),key=parsed.origin;
  let entry=rfPaymentProviderWindows.get(key);
  if(entry&&!entry.tab.closed){
@@ -1201,6 +1207,12 @@ window.rfVoiceWindow=url=>{
  let entry=rfVoiceTabs.get(slot);
  if(entry&&!entry.tab.closed){try{if(entry.url!==url){entry.tab.location.href=url;entry.url=url}entry.tab.focus();return entry.tab}catch(e){rfVoiceTabs.delete(slot)}}
  const w=window.open(url,'RemitfordGoogleVoice_'+slot);if(w){try{w.opener=null;w.focus()}catch{}rfVoiceTabs.set(slot,{tab:w,url})}return w;
+};
+window.rfVoiceWindow=url=>{
+ const slot=rfSlot(url);if(!slot)return null;
+ const tab=window.open(url,'RemitfordGoogleVoice_'+slot);
+ if(!tab){alert('Your browser blocked Google Voice. Allow pop-ups for Remitford and try again.');return null}
+ try{tab.opener=null;tab.focus()}catch{}return tab;
 };
 window.rfOneClickUpdate=()=>location.reload();
 (function(){
