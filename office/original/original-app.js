@@ -64,8 +64,14 @@ function editExtraContact(id,cid=''){let rr=accountRows(id);if(!rr.length)return
 function saveExtraContacts(rr,next){let old=rr.map(x=>x.extraContacts);rr.forEach(x=>x.extraContacts=next);if(!save()){rr.forEach((x,i)=>x.extraContacts=old[i]);return false}render();return true}
 function removeExtraContact(id,cid){if(!confirm('Remove this additional contact?'))return;let rr=accountRows(id);saveExtraContacts(rr,extraContacts(rr).filter(x=>x.id!==cid))}
 function rfImportedRef(v){return /^EMAIL-/i.test(String(v.invoice||''))}
-function rfInvoiceLabel(v){return rfImportedRef(v)?'Invoice — '+money(v.original)+(v.invoiceDate?' · '+v.invoiceDate:''):String(v.invoice||'Invoice')}
-function rfInvoiceDocumentRef(v){return rfImportedRef(v)?('Invoice — '+money(v.original)+(v.invoiceDate?' · '+v.invoiceDate:'')):('Invoice '+String(v.invoice||''))}
+function rfInvoiceDescription(v){
+ const rows=Array.isArray(v?.rows)?v.rows:[v||{}];const clean=value=>typeof value==='string'?value.trim().replace(/\s+/g,' ').slice(0,100):'';
+ const items=[...new Set(rows.flatMap(r=>(Array.isArray(r.lineItems)?r.lineItems:[]).map(x=>clean(x.description))).filter(x=>x&&!/^(?:invoice|invoice amount|imported invoice|item details unavailable|total|balance due)$/i.test(x)))];
+ if(items.length)return items.slice(0,2).join(' · ')+(items.length>2?' + '+(items.length-2)+' more':'');
+ return rows.map(r=>clean(r.description||r.billDescription||r.reason||r.invoiceDescription)).find(x=>x&&!/^EMAIL-/i.test(x))||'';
+}
+function rfInvoiceLabel(v){const title=rfInvoiceDescription(v);if(rfImportedRef(v))return title||'Imported invoice';return title?title+(v.invoice?' · #'+String(v.invoice):''):String(v.invoice||'Invoice')}
+function rfInvoiceDocumentRef(v){const title=rfInvoiceLabel(v);return rfImportedRef(v)?title:'Invoice — '+title}
 function rfEmailOneBill(id){const rr=accountRows(id),p=rr[0];if(!p||!accountInvoices(rr).some(v=>v.rows.some(r=>r.id===id)))return alert('Invoice not found.');return rfComposeCompany(p.storeId,accountContactEmail(rr),'','',id,'invoice',id)}
 function billRows(rr){return accountInvoices(rr).map(v=>{let q=v.rows.find(x=>!num(x.paid))||v.rows[0];let status=v.original<0?'Credit':v.balance<=0?'Paid':v.paid>0?'Partially Paid':'Unpaid Bill';return `<tr><td><button type="button" class="light mini" onclick="rfViewOneBill('${esc(q.id)}')">${esc(rfInvoiceLabel(v))}</button></td><td>${esc(v.invoiceDate||'—')}${v.dueDate?`<br><small>Due: ${esc(v.dueDate)}</small>`:''}</td><td>${money(v.original)}</td><td>${money(v.paid)}${v.settlementReduction?`<br><small>Settlement credit: ${money(v.settlementReduction)}</small>`:""}</td><td><b>${money(v.original<0?v.original:v.balance)}</b></td><td><span class="pill ${v.balance<=0?'good':'warn'}">${status}</span></td></tr>`}).join('')}
 function rfViewOneBill(id){
@@ -325,7 +331,7 @@ function createPrintStatement(id){
   const rr=accountRows(id);if(!rr.length)return;
   const p=rr[0],invoices=accountInvoices(rr),client=store(p.storeId)||{};
   const total=invoices.reduce((a,x)=>a+x.balance,0);
-  const invRows=invoices.map(x=>`<tr><td>${esc(x.invoice)}</td><td>${esc(x.invoiceDate)}</td><td class="r">${money(x.original)}</td><td class="r">${money(x.paid)}</td><td class="r">${money(x.balance)}</td></tr>`).join('');
+  const invRows=invoices.map(x=>`<tr><td>${esc(rfInvoiceLabel(x))}</td><td>${esc(x.invoiceDate)}</td><td class="r">${money(x.original)}</td><td class="r">${money(x.paid)}</td><td class="r">${money(x.balance)}</td></tr>`).join('');
   const payments=rr.filter(x=>num(x.paid)!==0).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
   const paymentRows=payments.map(x=>`<tr><td>${esc(x.date||'—')}</td><td>${esc(x.invoice||'—')}</td><td>${esc(x.method||'—')}</td><td>${esc(x.reference||'—')}</td><td>${esc(x.status||'—')}</td><td class="r">${money(x.paid)}</td></tr>`).join('')||'<tr><td colspan="6">No payment transactions recorded.</td></tr>';
   const rows=`<div class="meta"><b>Customer:</b> ${esc(p.customer)}<br><b>Store / Creditor:</b> ${esc(stName(p.storeId))}<br><b>Account Number:</b> ${esc(p.account||'—')}<br><b>Address:</b> ${esc(p.address||'')}<br><b>Statement Date:</b> ${esc(today())}</div>
@@ -1639,7 +1645,7 @@ function rfWorkerRows(records,q){
 function rfWorkerDetails(id){
  const rr=accountRows(id),p=rr[0],el=document.getElementById('rfWorkerDetails');if(!p||!el)return;
  const fields=[['Account',p.account],['Phone',p.phone],['Other phone',p.phone2],['Email',p.email],['Address',p.address],['Notes',p.accountNotes],['Next follow-up',rr.map(x=>x.nextCall).filter(Boolean).sort()[0]]]; 
- el.innerHTML='<div class="card"><h2>'+esc(p.customer)+'</h2><p class="muted">'+esc(stName(p.storeId))+' · Read-only account details</p><div class="grid2">'+fields.filter(x=>x[1]).map(([k,v])=>'<div><b>'+esc(k)+':</b> '+esc(v)+'</div>').join('')+'</div><h3>Invoices and activity</h3><div class="tablewrap"><table><thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th>Amount</th><th>Paid</th><th>Status</th><th>Notes / Last call</th></tr></thead><tbody>'+rr.map(x=>'<tr><td>'+esc(x.invoice||'—')+'</td><td>'+esc(x.invoiceDate||x.date||'—')+'</td><td>'+esc(x.dueDate||'—')+'</td><td>'+money(x.owed)+'</td><td>'+money(x.paid)+'</td><td>'+esc(x.status||'')+'</td><td>'+esc([x.notes,x.lastCall,x.callNotes].filter(Boolean).join(' · '))+'</td></tr>').join('')+'</tbody></table></div></div>';
+ el.innerHTML='<div class="card"><h2>'+esc(p.customer)+'</h2><p class="muted">'+esc(stName(p.storeId))+' · Read-only account details</p><div class="grid2">'+fields.filter(x=>x[1]).map(([k,v])=>'<div><b>'+esc(k)+':</b> '+esc(v)+'</div>').join('')+'</div><h3>Invoices and activity</h3><div class="tablewrap"><table><thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th>Amount</th><th>Paid</th><th>Status</th><th>Notes / Last call</th></tr></thead><tbody>'+rr.map(x=>'<tr><td>'+esc(rfInvoiceLabel(x))+'</td><td>'+esc(x.invoiceDate||x.date||'—')+'</td><td>'+esc(x.dueDate||'—')+'</td><td>'+money(x.owed)+'</td><td>'+money(x.paid)+'</td><td>'+esc(x.status||'')+'</td><td>'+esc([x.notes,x.lastCall,x.callNotes].filter(Boolean).join(' · '))+'</td></tr>').join('')+'</tbody></table></div></div>';
  el.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
@@ -1879,7 +1885,7 @@ async function rfLetter(st,rr,statement,asImages=false){
  function finish(){rect(76,1500,1121,2,'#bed0df');txt('Please contact us with any questions about this '+title.toLowerCase()+'.',76,1557,924,22,gray);txt('Page '+(pages.length+1),1197,1557,170,22,gray,false,true);pages.push(atob(c.toDataURL('image/jpeg',.92).split(',')[1]))}
  function row(vals){if(y>1410){finish();begin()}line(vals);rect(76,y+19,1121,1,'#dce5ec');y+=58}
  begin();
- if(statement)for(const i of items)row([rfImportedRef(i)?'Imported invoice':i.invoice,i.invoiceDate||'—',i.dueDate||'—',money(i.original),money(i.paid),money(i.settlementReduction),money(i.original<0?i.original:i.balance)]);
+ if(statement)for(const i of items)row([rfInvoiceLabel(i),i.invoiceDate||'—',i.dueDate||'—',money(i.original),money(i.paid),money(i.settlementReduction),money(i.original<0?i.original:i.balance)]);
  else {
  const lines=rr.find(x=>x.lineItems?.length)?.lineItems||[];
  if(!lines.length)row(['Item details unavailable in source email','','','']);
