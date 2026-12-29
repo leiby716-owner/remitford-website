@@ -1,7 +1,7 @@
 {
   "format": "remitford-office-version-v1",
-  "summary": "Display actual bill descriptions instead of generated email invoice codes",
-  "updated": "2026-12-29T19:48:05.856Z",
-  "sourceHash": "1eb4b97d4ec34f696a8cc73db919e04577164fc354ce60e5f6eb2c73f764c0b4",
-  "previousCommit": "e5b562018e35d4071cb4608ecb92fc8f7a6b37a0"
+  "summary": "Payment and payment schedule forms matching the supplied layouts; Sola remains disabled until verified",
+  "updated": "2026-12-29T19:52:45.506Z",
+  "sourceHash": "56541c28e4ef3d0a430bb0bbe1ec5b12d39ff627417d019786c9592ec82c9cbd",
+  "previousCommit": "38e376d00466b49d47e2e472e16433866c8883b4"
 }
