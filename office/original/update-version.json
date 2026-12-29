@@ -1,7 +1,7 @@
 {
   "format": "remitford-office-version-v1",
-  "summary": "Payment and payment schedule forms matching the supplied layouts; Sola remains disabled until verified",
-  "updated": "2026-12-29T19:52:45.506Z",
-  "sourceHash": "56541c28e4ef3d0a430bb0bbe1ec5b12d39ff627417d019786c9592ec82c9cbd",
-  "previousCommit": "38e376d00466b49d47e2e472e16433866c8883b4"
+  "summary": "Payments and schedules open the official Sola Merchant Portal; add Sola activity view without recording unconfirmed charges",
+  "updated": "2026-12-29T19:59:31.393Z",
+  "sourceHash": "9e1919d573351f5e110d32400cea5780881b2accff44e499bd98ca7593cd326a",
+  "previousCommit": "35ef958898fc5ea87f6acc8314d7828d532c0901"
 }
