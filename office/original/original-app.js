@@ -104,25 +104,37 @@ function rfMailRecipientCheck(selected,groups,to){
  }
  return matches.length===1?{status:'matched',anchor:matches[0][0]}:matches.length>1?{status:'ambiguous',anchor:null}:{status:'unmatched',anchor:null};
 }
+function rfCallCommissionOutcome(result){
+ const r=String(result||'').trim().toLowerCase();
+ if(/did not call|not sent|failed|cancelled|canceled|wrong number|not customer/.test(r))return 'exclude';
+ if(['called customer','reached customer','reached','answered','completed','asked to call back','promise to pay','partial payment promised','payment plan requested','customer says already paid','waiting for check','needs invoice or statement','needs to speak to partner','unable to pay right now','refused to pay','disputed / hold'].includes(r))return 'confirmed';
+ return 'review';
+}
+function rfCommissionContactTiming(e,manual){
+ const occurred=e.occurredAt||e.contactOccurredAt||'',saved=e.loggedAt||e.date||'',opened=e.openedAt||'';
+ if(occurred&&rfCommissionDay(occurred)!==null)return {date:occurred,uncertain:false};
+ if(manual&&opened&&rfCommissionDay(opened)!==null&&rfCommissionDay(saved)!==null)return {date:opened,latest:saved,uncertain:true};
+ return {date:saved,uncertain:manual&&!occurred};
+}
 function rfCommissionContacts(rr){
- const out=[],seen=new Map(),badEmailIds=new Set(),knownEmails=rfKnownAccountEmails(rr);for(const row of rr)for(const e of row.rfEvents||[]){const type=String(e.type||'').toLowerCase(),status=String(e.status||'').toLowerCase();if(/email/.test(type)&&(/bounce|reject|fail|block|undeliver|cancel|spam|invalid/.test(status)||e.commissionExcluded)){const id=e.contactId||e.id;if(id)badEmailIds.add(id)}}const add=(kind,e,status,pending=false)=>{
-  const day=rfCommissionDay(e.date);if(day===null)return;
-  const at=String(e.date).includes('T')?Date.parse(e.date):null;
+ const out=[],seen=new Map(),badEmailIds=new Set(),knownEmails=rfKnownAccountEmails(rr);for(const row of rr)for(const e of row.rfEvents||[]){const type=String(e.type||'').toLowerCase(),status=String(e.status||'').toLowerCase();if(/email/.test(type)&&(/bounce|reject|fail|block|undeliver|cancel|spam|invalid/.test(status)||e.commissionExcluded)){const id=e.contactId||e.id;if(id)badEmailIds.add(id)}}const add=(kind,e,status,pending=false,manual=false)=>{
+  const timing=rfCommissionContactTiming(e,manual),day=rfCommissionDay(timing.date);if(day===null)return;
+  const at=String(timing.date).includes('T')?Date.parse(timing.date):null,latestDay=timing.latest?rfCommissionDay(timing.latest):day,latestAt=timing.latest&&String(timing.latest).includes('T')?Date.parse(timing.latest):at;
   const key=e.contactId||e.id||kind+'|'+String(e.date)+'|'+status;
-  if(seen.has(key)){const prior=seen.get(key);if(prior.kind==='email'&&prior.pending&&!pending&&kind==='email'){prior.pending=false;prior.status=status;if(day<prior.day){prior.day=day;prior.at=Number.isFinite(at)?at:null;prior.date=e.date;}}return;}const contact={kind,day,at:Number.isFinite(at)?at:null,date:e.date,status,pending};seen.set(key,contact);out.push(contact);
+  if(seen.has(key)){const prior=seen.get(key);if(prior.kind==='email'&&prior.pending&&!pending&&kind==='email'){prior.pending=false;prior.status=status;if(day<prior.day){prior.day=day;prior.at=Number.isFinite(at)?at:null;prior.date=e.date;}}return;}const contact={kind,day,at:Number.isFinite(at)?at:null,date:timing.date,status,pending,timingUncertain:timing.uncertain,timingBounded:!!timing.latest,latestDay:latestDay===null?day:latestDay,latestAt:Number.isFinite(latestAt)?latestAt:null};seen.set(key,contact);out.push(contact);
  };
  for(const row of rr){
   for(const e of row.workflow?.history||[]){
    const result=String(e.result||'').toLowerCase(),kind=String(e.kind||'').toLowerCase();
    if(/did not call|not sent|failed|cancelled|canceled|wrong number|not customer/.test(result))continue;
-   if((kind==='call'&&result)||/^(called customer|no answer|left voicemail)$/.test(result))add('call',e,result);
-   else if((kind==='text'&&/sent|delivered/.test(result))||result==='text sent')add('text',e,result);
+   if((kind==='call'&&result)||/^(called customer|no answer|left voicemail)$/.test(result)){const outcome=rfCallCommissionOutcome(result);if(outcome!=='exclude')add('call',e,result,outcome!=='confirmed',true);}
+   else if((kind==='text'&&/sent|delivered/.test(result))||result==='text sent')add('text',e,result,false,!!e.openedAt||e.contactSource==='Manual');
    else if(kind==='email'&&!e.commissionExcluded&&!badEmailIds.has(e.contactId||e.id)&&/^(sent|email sent|delivered|accepted)$/.test(result))add('email',e,result,result==='accepted');
   }
   for(const e of row.rfEvents||[]){
    const type=String(e.type||'').toLowerCase(),status=String(e.status||'').toLowerCase();
    if(/received|incoming|window opened|draft|pending/.test(type))continue;
-   if(/call/.test(type)&&/^(completed|no-answer|busy|answered)$/.test(status))add('call',e,status);
+   if(/call/.test(type)&&/^(completed|no-answer|busy|answered)$/.test(status))add('call',e,status,rfCallCommissionOutcome(status)!=='confirmed');
    else if(/text|sms/.test(type)&&/^(sent|delivered)$/.test(status))add('text',e,status);
    else if(/email/.test(type)&&/^(accepted|sent|delivered)$/.test(status)&&!e.commissionExcluded&&!badEmailIds.has(e.contactId||e.id)&&(!e.to||knownEmails.has(String(e.to).trim().toLowerCase())))add('email',e,status,status==='accepted');
   }
@@ -155,7 +167,7 @@ function rfCommissionEstimate(st,rows){
   if(!valid){state='Review';reason='Configure commission terms for this company';}
   else if(x.conflict||!p.ok){state='Review';reason=x.conflict?'Conflicting source payment ID':'Unconfirmed, nonpositive, reversed or undated payment';}
   else {
-   const candidates=x.contacts.filter(c=>c.day<=p.day&&p.day-c.day<=terms[c.kind+'Days']&&(c.at===null||p.at===null||c.at<=p.at)).sort((a,b)=>b.day-a.day||(b.at||0)-(a.at||0));contact=candidates.find(c=>!c.pending)||null;if(!contact&&candidates.some(c=>c.pending)){state='Review';reason='Email accepted; confirm qualifying delivery before commission';}
+   const candidates=x.contacts.filter(c=>c.day<=p.day&&p.day-(c.latestDay??c.day)<=terms[c.kind+'Days']&&(c.at===null||p.at===null||c.at<=p.at)).sort((a,b)=>b.day-a.day||(b.at||0)-(a.at||0));const ambiguous=c=>c.pending||(c.timingUncertain&&(!c.timingBounded||p.day-c.day>terms[c.kind+'Days']||c.latestDay>p.day||(c.latestDay===p.day&&(c.latestAt===null||p.at===null||c.latestAt>p.at))))||(c.day===p.day&&(c.at===null||p.at===null));contact=candidates.find(c=>!ambiguous(c))||null;if(!contact&&candidates.some(ambiguous)){state='Review';reason=candidates.some(c=>c.kind==='email'&&c.status==='accepted')?'Email accepted; confirm qualifying delivery before commission':'Confirm contact time, payment ordering or qualifying outcome';}
    if(contact){state='Eligible';reason=contact.kind+' · '+String(contact.date).slice(0,10);commission=Math.round(p.amount*+terms.rate)/100;}
   }
   items.push({id:p.id,customer:x.name,amount:Number.isFinite(p.amount)?p.amount:0,date:p.date,state,reason,commission});
@@ -398,12 +410,12 @@ function rfStartContact(id,kind,phone,message=''){
  if(!save()){p.rfPendingContacts=prev;alert('Voice opened but the attempt could not be saved. Log it manually after refreshing.');return}
  render();return a.key;
 }
-function rfFinishContact(id,key,result,note='',changes={},contactKind=''){
+function rfFinishContact(id,key,result,note='',changes={},contactKind='',occurredAt=''){
  if(window.rfReadOnly)return false;
  const rr=accountRows(id),hit=key&&rfPendingContacts(rr).find(x=>x.a.key===key);
  if(!rr.length||key&&!hit){alert('This attempt is no longer pending. Check the customer history.');return false}
  const w=rr.find(p=>p.workflow)?.workflow||{},now=new Date().toISOString();
- const entry={date:now,result,note,kind:contactKind||(/^(Called customer|No answer|Left voicemail|Did not call)$/i.test(result)?'Call':/^Text (sent|not sent)$/i.test(result)?'Text':'Action'),contactSource:'Manual'};
+ const occurred=occurredAt?new Date(occurredAt):null;if(occurred&&(!Number.isFinite(occurred.getTime())||occurred.getTime()>Date.now()+60000)){alert('Enter a valid contact time that is not in the future.');return false;}const entry={date:now,loggedAt:now,...(occurred?{occurredAt:occurred.toISOString()}:{}),result,note,kind:contactKind||(/^(Called customer|No answer|Left voicemail|Did not call)$/i.test(result)?'Call':/^Text (sent|not sent)$/i.test(result)?'Text':'Action'),contactSource:'Manual'};
  const old=rr.map(p=>p.workflow),pending=hit?.p?.rfPendingContacts;
  if(hit){
   const {p,a}=hit;
@@ -444,18 +456,18 @@ function rfReviewContact(id,key,done){
  if(!hit)return alert('This attempt is no longer pending.');
  const {p,a}=hit,text=a.kind==='Text',d=document.createElement('dialog');
  d.className='rf-mail-dialog rf-call-processed';
- d.innerHTML='<style>#rf-custom-review-label[hidden],#rf-review-follow[hidden]{display:none!important}</style><h2></h2><p></p><label>Outcome<select></select></label><label id="rf-custom-review-label" hidden>Custom outcome<input id="rf-custom-review" maxlength="160" placeholder="Type your own result"></label><label><span></span><textarea rows="4"></textarea></label><label id="rf-review-follow">Next follow-up (optional)<input id="rf-review-date" type="date"></label><div class="tools"><button class="primary">Save log</button><button class="light">Later</button></div>';
+ d.innerHTML='<style>#rf-custom-review-label[hidden],#rf-review-follow[hidden]{display:none!important}</style><h2></h2><p></p><label>Outcome<select></select></label><label>Actual contact date and time (optional)<input type="datetime-local" id="rf-review-occurred"></label><button type="button" class="light mini" id="rf-review-suggest">Use window opened time, if accurate</button><label id="rf-custom-review-label" hidden>Custom outcome<input id="rf-custom-review" maxlength="160" placeholder="Type your own result"></label><label><span></span><textarea rows="4"></textarea></label><label id="rf-review-follow">Next follow-up (optional)<input id="rf-review-date" type="date"></label><div class="tools"><button class="primary">Save log</button><button class="light">Later</button></div>';
  d.querySelector('h2').textContent=a.kind+' · '+p.customer;
  d.querySelector('p').textContent=stName(p.storeId)+' · '+a.phone+' · '+new Date(a.date).toLocaleString();
- const select=d.querySelector('select'),note=d.querySelector('textarea');
+ const select=d.querySelector('select'),note=d.querySelector('textarea');const time=d.querySelector('#rf-review-occurred');const suggested=new Date(a.date);d.querySelector('#rf-review-suggest').onclick=()=>{if(Number.isFinite(suggested.getTime()))time.value=new Date(suggested.getTime()-suggested.getTimezoneOffset()*60000).toISOString().slice(0,16)};
  select.add(new Option('Choose what happened',''));
  for(const v of text?['Text sent','Not sent']:rfCallOutcomes())select.add(new Option(v,v));d.querySelector('#rf-review-follow').hidden=text;
  d.querySelector('span').textContent=text?'Message sent (edit if changed)':'Notes';
  note.value=a.message;select.onchange=()=>{note.disabled=select.value==='Not sent';const show=select.value==='Custom…';d.querySelector('#rf-custom-review-label').hidden=!show;if(show)d.querySelector('#rf-custom-review').focus()};
- const [ok,later]=d.querySelectorAll('button');
+ const [ok,later]=d.querySelectorAll('.tools button');
  ok.onclick=()=>{
   const result=rfCallOutcomeValue(select.value,d.querySelector('#rf-custom-review').value);if(!result)return alert('Choose or enter an outcome first.');
-  if(rfFinishContact(id,key,result,note.disabled?'':note.value,rfCallOutcomeChanges(result,text?'':d.querySelector('#rf-review-date').value),text?'Text':'Call')){d.close();if(done)done()}
+  if(rfFinishContact(id,key,result,note.disabled?'':note.value,rfCallOutcomeChanges(result,text?'':d.querySelector('#rf-review-date').value),text?'Text':'Call',time.value&& !/did not call|not sent/i.test(result)?time.value:'')){d.close();if(done)done()}
  };
  later.onclick=()=>d.close();d.onclose=()=>d.remove();document.body.append(d);d.showModal();
 }
@@ -703,7 +715,7 @@ function rfQuickCallMade(id){
  if(pending.length===1)key=pending[0].a.key;
  else if(pending.length>1){const choice=prompt('Which call did you make? Enter the number, or 0 for a separate call.\n'+pending.map((x,i)=>(i+1)+'. '+x.a.phone+' · '+new Date(x.a.date).toLocaleString()).join('\n'),'1');if(choice===null||!/^\d+$/.test(choice)||Number(choice)>pending.length)return;key=pending[Number(choice)-1]?.a.key||null;}
  if(!key){const history=rr.find(p=>p.workflow)?.workflow?.history||[];const last=history[history.length-1];if(last&&last.kind==='Call'&&last.result==='Called customer'&&now-Date.parse(last.date)>=0&&now-Date.parse(last.date)<60000)return alert('A call was just logged for this account. Use the Follow-up tab if you need to log a separate call.');}
- rfFinishContact(id,key,'Called customer','',{},'Call');
+ rfFinishContact(id,key,'Called customer','',{},'Call',key?'':new Date().toISOString());
 }
 
 function rfCollectorSaveCall(id){
@@ -714,7 +726,7 @@ function rfCollectorSaveCall(id){
  const link=document.getElementById('rf-call-link');
  if(link&&!link.value)return alert('Select the call you are logging.');
  const changes=rfCallOutcomeChanges(result,due);
- rfFinishContact(id,link&&link.value!=='manual'?link.value:null,result==='Completed'?'Called customer':result,note,changes,'Call');
+ rfFinishContact(id,link&&link.value!=='manual'?link.value:null,result==='Completed'?'Called customer':result,note,changes,'Call',document.getElementById('rf-call-occurred')?.value||'');
 }
 /* Collector-style account header, always above pledges and activity. */
 const rfDailyCss='<style>.rf-daily-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center;padding:16px 26px;background:#fff;border-bottom:1px solid #e7ecf2}.rf-daily-actions button{padding:11px 16px!important;border-radius:9px!important;font-size:13px!important;font-weight:700!important}.rf-daily-actions .primary{background:#145b9a!important;color:#fff!important}.rf-collector-account .rf-section h3{margin-bottom:12px}.rf-account-dialog .rf-collector-account .rf-collector-totals{background:#f1f6fb!important}.rf-account-dialog .rf-collector-account .rf-section{border-bottom:1px solid #edf0f4!important}@media(max-width:650px){.rf-daily-actions{padding:12px!important;gap:6px}.rf-daily-actions button{flex:1 1 42%;padding:10px!important}}</style>';
@@ -769,7 +781,7 @@ function rfCollectorStyleAccount(id,rr){if(window.rfGOpen)setTimeout(window.rfGO
  const paymentRows=payments.map(x=>tr([esc(x.date||'—'),esc(x.method||'—'),esc(x.invoice||'—'),money(x.paid),esc(x.status||'—')])).join('');
  const logRows=list=>list.map(x=>'<div class="rf-call-entry"><b>'+esc(x.contactId?new Date(x.date).toLocaleString():x.date||'—')+'</b><span>'+esc(x.result||x.type||'Action')+'</span><div>'+esc(x.note||x.notes||'')+'</div></div>').join('');
  const callRows=logRows(history),textRows=logRows(texts);
- const controls='<div class="rf-call-form">'+rfCallChoice(rr)+'<label>What happened?</label><select id="rf-call-outcome" onchange="document.getElementById(\'rf-call-custom-label\').hidden=this.value!==\'Custom…\'">'+rfCallOutcomes().map(x=>'<option>'+esc(x)+'</option>').join('')+'</select><label id="rf-call-custom-label" hidden>Custom outcome<input id="rf-call-custom" maxlength="160" placeholder="Type your own result"></label><textarea id="rf-call-note" placeholder="Note (optional)" rows="2"></textarea><div class="rf-inline-actions"><span>Follow up on</span><input type="date" id="rf-call-date"><button class="light mini" onclick="document.getElementById(\'rf-call-date\').value=workDate(1)">Tomorrow</button><button class="light mini" onclick="document.getElementById(\'rf-call-date\').value=workDate(7)">Next week</button><button class="primary mini" onclick="rfCollectorSaveCall(\''+esc(id)+'\')">Log call</button></div></div>';
+ const controls='<div class="rf-call-form">'+rfCallChoice(rr)+'<label>What happened?</label><select id="rf-call-outcome" onchange="document.getElementById(\'rf-call-custom-label\').hidden=this.value!==\'Custom…\'">'+rfCallOutcomes().map(x=>'<option>'+esc(x)+'</option>').join('')+'</select><label id="rf-call-custom-label" hidden>Custom outcome<input id="rf-call-custom" maxlength="160" placeholder="Type your own result"></label><label>Actual call date/time (optional)<input type="datetime-local" id="rf-call-occurred"></label><textarea id="rf-call-note" placeholder="Note (optional)" rows="2"></textarea><div class="rf-inline-actions"><span>Follow up on</span><input type="date" id="rf-call-date"><button class="light mini" onclick="document.getElementById(\'rf-call-date\').value=workDate(1)">Tomorrow</button><button class="light mini" onclick="document.getElementById(\'rf-call-date\').value=workDate(7)">Next week</button><button class="primary mini" onclick="rfCollectorSaveCall(\''+esc(id)+'\')">Log call</button></div></div>';
  const style='<style>.rf-collector-contact-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:9px}.rf-collector-contact-actions b{font-size:13px!important;font-weight:600;text-align:left!important;margin-right:4px}.rf-collector-contact-actions button{padding:5px 11px}.rf-collector-identity{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#f6f7f9;border-bottom:1px solid #dce3eb;padding:18px 22px}.rf-collector-identity h2{margin:0 0 5px;font-size:24px}.rf-identity-contact{font-size:13px;color:#50657a}.rf-collector-identity b{font-size:25px;display:block;text-align:right}.rf-collector-identity small{display:block;text-align:right;color:#50657a}.rf-collector-account{background:#fff;border:0;border-radius:0;margin:0;overflow:hidden;color:#172d44;box-shadow:none}.rf-collector-account .rf-account-overview{padding:16px 20px 10px;background:#f5f6f8}.rf-collector-account .rf-pledge-filters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.rf-collector-account .rf-pill{display:inline-flex;padding:6px 13px;background:#edf4fa;border:1px solid #dce6f0;border-radius:22px;font-size:12px}.rf-collector-account .rf-collector-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #e1e7ee;border-radius:10px;overflow:hidden;background:#fff}.rf-collector-account .rf-collector-totals>div{padding:13px 17px;border-right:1px solid #e1e7ee}.rf-collector-account .rf-collector-totals small{display:block;color:#637488;font-size:12px}.rf-collector-account .rf-collector-totals strong{font-size:24px;font-weight:750}.rf-collector-account .rf-collector-totals>div:last-child strong{color:#173e67}.rf-collector-account .rf-section{padding:15px 20px;border-top:0}.rf-collector-account .rf-call-form{display:grid;gap:8px}.rf-collector-account .rf-call-form select,.rf-collector-account .rf-call-form textarea{width:100%;padding:11px;border:1px solid #cbd3dc;border-radius:5px;background:#fff}.rf-collector-account .rf-call-form input[type=date]{padding:7px;border:1px solid #cbd3dc;border-radius:5px}.rf-collector-account h3{font-size:15px;margin:0 0 10px}.rf-collector-account .rf-inline-actions{display:flex;flex-wrap:wrap;gap:8px}.rf-collector-account table{width:100%;border-collapse:collapse;font-size:13px}.rf-collector-account th{background:#f1f5f9;color:#4c6177}.rf-collector-account td,.rf-collector-account th{padding:9px;border-bottom:1px solid #e6ebf0;text-align:left}.rf-collector-account details{border-top:1px solid #e7ecf2;padding:0 20px}.rf-collector-account details summary{font-size:14px;font-weight:700;padding:15px 0;cursor:pointer}.rf-collector-account .rf-call-entry{border-bottom:1px solid #edf0f4;padding:9px 0}.rf-collector-account .rf-call-entry span{margin-left:12px}.rf-collector-account .rf-call-entry div{color:#53667a;margin-top:4px}.rf-legacy-details{background:#f9fbfe;border:1px solid #dfe6ee;border-radius:12px;padding:10px 16px;margin:14px 0}.rf-legacy-details>summary{font-weight:700;cursor:pointer;padding:8px;color:#234668}@media(max-width:650px){.rf-collector-account .rf-collector-totals{grid-template-columns:1fr}.rf-collector-account .rf-collector-totals>div{border-right:0;border-bottom:1px solid #e1e7ee}}</style>';
  const recent=rfAccountRecent(rr),follow=w.due||k.follow||'Not scheduled';
  const metric=(label,value,sub='')=>'<div class="rf-account-metric"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong>'+(sub?'<span>'+esc(sub)+'</span>':'')+'</div>';
