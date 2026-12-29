@@ -276,11 +276,21 @@ function rfCompanyPayTarget(st,scheduled){
  if(scheduled)return {url:'',method,reason:'No scheduling website has been configured for this company.'};
  return {url:'',method,reason:method?'No payment website has been configured for this company.':'Select a payment provider for this company first.'};
 }
+const rfPaymentProviderWindows=new Map();
+function rfOpenPaymentProviderOnce(url){
+ const parsed=new URL(url),key=parsed.origin;
+ let entry=rfPaymentProviderWindows.get(key);
+ if(entry&&!entry.tab.closed){
+  try{if(entry.url!==url){entry.tab.location.href=url;entry.url=url}entry.tab.focus();return true}catch(e){rfPaymentProviderWindows.delete(key)}
+ }
+ const tab=window.open('about:blank','_blank');if(!tab){alert('Allow pop-ups for Remitford, then try again.');return false}
+ try{tab.opener=null;tab.location.href=url;rfPaymentProviderWindows.set(key,{tab,url});tab.focus();return true}catch(e){try{tab.close()}catch(err){}alert('Could not open the payment website.');return false}
+}
 function rfCompanyPaymentPortal(id,scheduled=false){
  const rr=accountRows(id),p=rr[0],st=store(p?.storeId);
  if(!p||!st||window.rfReadOnly)return alert('Open an authorized customer account first.');
  const target=rfCompanyPayTarget(st,scheduled);
- if(target.url){window.open(target.url,'_blank','noopener,noreferrer');return}
+ if(target.url){return rfOpenPaymentProviderOnce(target.url)}
  const bg=document.createElement('div');bg.className='modalbg show';bg.style.zIndex='10020';const panel=document.createElement('div');panel.className='modal';
  const h=document.createElement('h2');h.textContent=(scheduled?'Schedule payment':'Make payment')+' · '+st.name;
  const note=document.createElement('p');note.textContent=target.reason;
@@ -1184,7 +1194,14 @@ const norm=x=>String(x||'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
 function compose(number){const d=document.createElement('dialog');d.className='rf-mail-dialog';const h=document.createElement('h2');h.textContent='Send text';d.append(h);const mode=document.createElement('p');mode.textContent='Google Voice uses one dedicated side window. Keep Remitford open.';d.append(mode);function field(label,tag){const l=document.createElement('label');l.textContent=label;const e=document.createElement(tag);l.append(e);d.append(l);return e}const company=field('Sending company','select');company.add(new Option('Select company',''));for(const st of db.stores)company.add(new Option(st.name,st.id));const ids=[...new Set(db.payments.filter(x=>Object.entries(x).some(([k,v])=>/phone|mobile|cell/i.test(k)&&norm(v)===norm(number))).map(x=>String(x.storeId)))];if(ids.length===1)company.value=ids[0];else if(db.stores.length===1)company.value=String(db.stores[0].id);const to=field('To','input');to.value=number;to.readOnly=true;const msg=field('Message','textarea');msg.rows=5;const language=field('Language','select');language.add(new Option('English','en'));language.add(new Option('American Yiddish · אידיש','yi'));const updateTemplate=()=>{const st=db.stores.find(x=>String(x.id)===company.value);const name=st?.name||'the company';msg.value=language.value==='yi'?'א גוטן, דאס איז '+name+'. ביטע פארבינדט זיך מיט אונז וועגן אייער קאנטע. א דאנק.':'Hello, this is '+name+'. Please contact us regarding your account. Thank you.';msg.dir=language.value==='yi'?'rtl':'ltr'};language.onchange=updateTemplate;company.addEventListener('change',updateTemplate);updateTemplate();const note=document.createElement('p');d.append(note);note.textContent='Company Voice line '+rfVoiceExpected(company.value);company.addEventListener('change',()=>{note.textContent='Company Voice line '+rfVoiceExpected(company.value)});function btn(label,fn){const b=document.createElement('button');b.type='button';b.className='light';b.textContent=label;b.onclick=fn;d.append(b)}btn('Copy & open Google Voice',async()=>{if(!company.value)return alert('Select company.');await rfCopyAndOpenVoice(msg,number,note,d,rfVoiceMatch(number,company.value)?.id,company.value)});btn('Close',()=>d.close());document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal()}
 let pending=false;function decorate(){pending=false;for(const a of document.querySelectorAll('a[data-rf-dial]')){if(a.dataset.rfTextAdded)continue;const n=a.dataset.rfDial;if(!n||norm(n).length!==10)continue;a.dataset.rfTextAdded='1';const b=document.createElement('button');b.type='button';b.className='light rf-text-link';b.style.cssText='font-size:11px;padding:3px 6px;margin-left:4px';b.textContent='Text';b.onclick=e=>{e.preventDefault();e.stopPropagation();const ctx=rfAccountContext(a);if(ctx){rfDraftMessage(ctx.id,'text',n);return}if(!rfPickVoiceCustomer(n,'',id=>rfDraftMessage(id,'text',n)))compose(n)};a.after(b)}}function schedule(){if(!pending){pending=true;requestAnimationFrame(decorate)}}new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});schedule();})();;
 
-window.rfVoiceWindow=url=>{const slot=rfSlot(url)||'shared';const w=window.open(url,'RemitfordGoogleVoice_'+slot);if(w)try{w.focus()}catch{}return w;};
+const rfVoiceTabs=new Map();
+window.rfVoiceWindow=url=>{
+ const slot=rfSlot(url);if(!slot)return null;
+ const route=new URL(url);if(!/^\/u\/\d{1,3}\/(calls|messages)(?:\/|$)/.test(route.pathname))return null;
+ let entry=rfVoiceTabs.get(slot);
+ if(entry&&!entry.tab.closed){try{if(entry.url!==url){entry.tab.location.href=url;entry.url=url}entry.tab.focus();return entry.tab}catch(e){rfVoiceTabs.delete(slot)}}
+ const w=window.open(url,'RemitfordGoogleVoice_'+slot);if(w){try{w.opener=null;w.focus()}catch{}rfVoiceTabs.set(slot,{tab:w,url})}return w;
+};
 window.rfOneClickUpdate=()=>location.reload();
 (function(){
  let bar=document.createElement('div');
