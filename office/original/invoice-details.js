@@ -1,1 +1,0 @@
-(()=>{'use strict';const old=document.getElementById('rfSelectInvoices');if(old)old.remove();})();
