@@ -88,7 +88,7 @@ function rfPrintOneBill(id){const rr=accountRows(id);if(!rr.length)return;const 
 function rfPrintSelectedBills(id){const rr=accountRows(id);if(!rr.length)return;const selected=[...document.querySelectorAll('.rf-account-dialog .rf-bill-select:checked')].map(x=>x.dataset.bill);if(!selected.length){alert('Select invoices first.');return}for(const v of accountInvoices(rr).filter(x=>selected.includes(String(x.invoice))))rfPrintOneBill(v.rows[0].id)}
 function payBill(id){return payCustomerBills(id)}
 function rfCommissionDay(value){
- const s=String(value||'').trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/),y,mo,d;
+ let s=String(value||'').trim();if(/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)){const at=Date.parse(s);if(Number.isFinite(at)){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(at));const part=k=>parts.find(x=>x.type===k)?.value;s=part('year')+'-'+part('month')+'-'+part('day');}}let m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/),y,mo,d;
  if(m){y=+m[1];mo=+m[2];d=+m[3]}else{m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:$|\s)/);if(!m)return null;y=+m[3];mo=+m[1];d=+m[2]}
  const t=Date.UTC(y,mo-1,d),check=new Date(t);return check.getUTCFullYear()===y&&check.getUTCMonth()===mo-1&&check.getUTCDate()===d?t/86400000:null;
 }
