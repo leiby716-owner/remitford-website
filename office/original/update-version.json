@@ -1,7 +1,7 @@
 {
   "format": "remitford-office-version-v1",
-  "summary": "Payments and schedules open the official Sola Merchant Portal; add Sola activity view without recording unconfirmed charges",
-  "updated": "2026-12-29T19:59:31.393Z",
-  "sourceHash": "9e1919d573351f5e110d32400cea5780881b2accff44e499bd98ca7593cd326a",
-  "previousCommit": "35ef958898fc5ea87f6acc8314d7828d532c0901"
+  "summary": "Use each company's own payment and scheduling provider; open the correct site without posting a payment",
+  "updated": "2026-12-29T20:03:04.682Z",
+  "sourceHash": "77fca9a45af6ef4bbb4d063e422053c902ad77f9bb52b351477fbaf2f578009c",
+  "previousCommit": "57cb9663fe4a92996edc7cd4c0583811297a7317"
 }
