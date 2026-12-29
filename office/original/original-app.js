@@ -92,12 +92,24 @@ function rfCommissionDay(value){
  if(m){y=+m[1];mo=+m[2];d=+m[3]}else{m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:$|\s)/);if(!m)return null;y=+m[3];mo=+m[1];d=+m[2]}
  const t=Date.UTC(y,mo-1,d),check=new Date(t);return check.getUTCFullYear()===y&&check.getUTCMonth()===mo-1&&check.getUTCDate()===d?t/86400000:null;
 }
+function rfKnownAccountEmails(rr){
+ return new Set((rr||[]).flatMap(r=>[r.email,r.owner1Email,r.owner2Email,...(r.extraContacts||[]).map(c=>c.email)]).map(x=>String(x||'').trim().toLowerCase()).filter(Boolean));
+}
+function rfMailRecipientCheck(selected,groups,to){
+ const address=String(to||'').trim().toLowerCase(),selectedIds=new Set((selected||[]).map(r=>r.id));const matches=(groups||[]).filter(g=>rfKnownAccountEmails(g).has(address));
+ if(selected?.length){
+  if(rfKnownAccountEmails(selected).has(address))return {status:'matched',anchor:selected[0]};
+  if(matches.some(g=>!g.some(r=>selectedIds.has(r.id))))return {status:'other-account',anchor:null};
+  return {status:'alternate',anchor:selected[0]};
+ }
+ return matches.length===1?{status:'matched',anchor:matches[0][0]}:matches.length>1?{status:'ambiguous',anchor:null}:{status:'unmatched',anchor:null};
+}
 function rfCommissionContacts(rr){
- const out=[],seen=new Set(),add=(kind,e,status)=>{
+ const out=[],seen=new Map(),badEmailIds=new Set(),knownEmails=rfKnownAccountEmails(rr);for(const row of rr)for(const e of row.rfEvents||[]){const type=String(e.type||'').toLowerCase(),status=String(e.status||'').toLowerCase();if(/email/.test(type)&&(/bounce|reject|fail|block|undeliver|cancel|spam|invalid/.test(status)||e.commissionExcluded)){const id=e.contactId||e.id;if(id)badEmailIds.add(id)}}const add=(kind,e,status,pending=false)=>{
   const day=rfCommissionDay(e.date);if(day===null)return;
   const at=String(e.date).includes('T')?Date.parse(e.date):null;
   const key=e.contactId||e.id||kind+'|'+String(e.date)+'|'+status;
-  if(seen.has(key))return;seen.add(key);out.push({kind,day,at:Number.isFinite(at)?at:null,date:e.date,status});
+  if(seen.has(key)){const prior=seen.get(key);if(prior.kind==='email'&&prior.pending&&!pending&&kind==='email'){prior.pending=false;prior.status=status;if(day<prior.day){prior.day=day;prior.at=Number.isFinite(at)?at:null;prior.date=e.date;}}return;}const contact={kind,day,at:Number.isFinite(at)?at:null,date:e.date,status,pending};seen.set(key,contact);out.push(contact);
  };
  for(const row of rr){
   for(const e of row.workflow?.history||[]){
@@ -105,14 +117,14 @@ function rfCommissionContacts(rr){
    if(/did not call|not sent|failed|cancelled|canceled|wrong number|not customer/.test(result))continue;
    if((kind==='call'&&result)||/^(called customer|no answer|left voicemail)$/.test(result))add('call',e,result);
    else if((kind==='text'&&/sent|delivered/.test(result))||result==='text sent')add('text',e,result);
-   else if(kind==='email'&&/sent|accepted|delivered/.test(result))add('email',e,result);
+   else if(kind==='email'&&!e.commissionExcluded&&!badEmailIds.has(e.contactId||e.id)&&/^(sent|email sent|delivered|accepted)$/.test(result))add('email',e,result,result==='accepted');
   }
   for(const e of row.rfEvents||[]){
    const type=String(e.type||'').toLowerCase(),status=String(e.status||'').toLowerCase();
    if(/received|incoming|window opened|draft|pending/.test(type))continue;
    if(/call/.test(type)&&/^(completed|no-answer|busy|answered)$/.test(status))add('call',e,status);
    else if(/text|sms/.test(type)&&/^(sent|delivered)$/.test(status))add('text',e,status);
-   else if(/email/.test(type)&&/^(accepted|sent|delivered)$/.test(status))add('email',e,status);
+   else if(/email/.test(type)&&/^(accepted|sent|delivered)$/.test(status)&&!e.commissionExcluded&&!badEmailIds.has(e.contactId||e.id)&&(!e.to||knownEmails.has(String(e.to).trim().toLowerCase())))add('email',e,status,status==='accepted');
   }
  }
  return out;
@@ -143,7 +155,7 @@ function rfCommissionEstimate(st,rows){
   if(!valid){state='Review';reason='Configure commission terms for this company';}
   else if(x.conflict||!p.ok){state='Review';reason=x.conflict?'Conflicting source payment ID':'Unconfirmed, nonpositive, reversed or undated payment';}
   else {
-   contact=x.contacts.filter(c=>c.day<=p.day&&p.day-c.day<=terms[c.kind+'Days']&&(c.at===null||p.at===null||c.at<=p.at)).sort((a,b)=>b.day-a.day||(b.at||0)-(a.at||0))[0]||null;
+   const candidates=x.contacts.filter(c=>c.day<=p.day&&p.day-c.day<=terms[c.kind+'Days']&&(c.at===null||p.at===null||c.at<=p.at)).sort((a,b)=>b.day-a.day||(b.at||0)-(a.at||0));contact=candidates.find(c=>!c.pending)||null;if(!contact&&candidates.some(c=>c.pending)){state='Review';reason='Email accepted; confirm qualifying delivery before commission';}
    if(contact){state='Eligible';reason=contact.kind+' · '+String(contact.date).slice(0,10);commission=Math.round(p.amount*+terms.rate)/100;}
   }
   items.push({id:p.id,customer:x.name,amount:Number.isFinite(p.amount)?p.amount:0,date:p.date,state,reason,commission});
@@ -161,7 +173,7 @@ function rfCommissionSettings(sid){
   if(!Number.isFinite(o.rate)||o.rate<0||o.rate>100||['callDays','textDays','emailDays'].some(k=>!Number.isInteger(o[k])||o[k]<0||o[k]>3650)){alert('Enter 0–100 percent and whole days from 0 to 3650.');return false;}
   const old=st.rfCommissionTerms,oldSync=st.rfConnectedSync;st.rfCommissionTerms={rate:o.rate,callDays:o.callDays,textDays:o.textDays,emailDays:o.emailDays};st.rfConnectedSync={...(oldSync||{}),intervalHours:12};if(!save()){st.rfCommissionTerms=old;st.rfConnectedSync=oldSync;return false;}render();return true;
  });
- const note=document.createElement('p');note.textContent='A payment earns one commission at most. Windows are calendar days after an actual logged contact; both timestamps are checked when available. Connected billing should sync twice daily when the provider API is authorized. No feed is installed by these settings.';
+ const note=document.createElement('p');note.textContent='A payment earns one commission at most. Windows are calendar days after an actual logged contact; both timestamps are checked when available. Email accepted by the delivery service is held for review until confirmed; bounced email does not qualify. Connected billing should sync twice daily when the provider API is authorized. No feed is installed by these settings.';
  document.getElementById('modalBody').prepend(note);
 }
 function rfCommissionReport(sid,id=''){
@@ -1715,7 +1727,7 @@ function rfEmailCenter(){
   const box=rfMailbox(st),card=document.createElement('div');card.className='rf-mailbox-card';
   const title=document.createElement('h3');title.textContent=st.name;
   const info=document.createElement('p');info.className='muted rf-mail-mark';info.textContent=(box.shared?'Shared email':'Company email')+(box.email?' · '+box.email:'');
-  const status=document.createElement('small');status.textContent=box.url?'Email account connected in this browser':'Email account not connected';
+  const status=document.createElement('small');status.textContent=box.url?'Email account connected in this browser':box.email?'Checking verified direct sender…':'Email account not connected';if(box.email)rfMailRequest({action:'status'}).then(result=>{status.textContent=result.connected&&result.senders?.some(x=>x.email.toLowerCase()===box.email.toLowerCase())?'Verified direct sender'+(box.url?' · Browser link also saved':''):box.url?'Browser email link saved · Direct sender unverified':'Direct sender is not verified';}).catch(()=>{status.textContent=box.url?'Browser email link saved':'Unable to check direct sender';});
   const buttons=document.createElement('div');buttons.className='tools';
   const read=document.createElement('button');read.className='primary';read.textContent='Email setup';read.onclick=()=>rfStoreEmailSettings(st.id);
   const write=document.createElement('button');write.className='light';write.textContent='New email';write.onclick=()=>rfComposeCompany(st.id);
@@ -1912,9 +1924,10 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  const preview=['pdf','download'].includes(action);if(!preview&&(pending||accepted))return;
  busy=true;lock(true);let win;
  try{
- const st=current(),rr=source(),p=preview?null:plan(),addr=val('to').trim(),sub=val('subject'),msg=val('body'),target=val('target');
+ const st=current(),rr=source(),p=preview?null:plan(),addr=val('to').trim(),sub=val('subject'),msg=val('body'),target=val('target');let recipientCheck=null;
  if(!preview){
  if(!addr||!$('to').checkValidity()||!/^[^\s@,;<>]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(addr)||!sub.trim()||!msg.trim())throw Error('Complete To, Subject and Message.');
+ const selected=p?(p.existing?accountRows(p.existing):[]):group();recipientCheck=rfMailRecipientCheck(selected,[...accountGroups(db.payments.filter(x=>x.storeId===st.id)).values()],addr);if(recipientCheck.status==='other-account')throw Error('The To address is saved on a different customer account. Correct the recipient before sending this customer’s message or document.');if(recipientCheck.status==='alternate'&&!confirm('This address is not saved for '+selected[0].customer+'. Confirm that '+addr+' is authorized to receive this customer’s information. This email will not automatically count toward commission.'))return;if(recipientCheck.status==='ambiguous'&&!selected.length&&!confirm('This email address belongs to multiple accounts. Confirm the recipient. No customer activity will be recorded automatically.'))return;
  if(action==='send'&&(!rfMailbox(st).email||rfMailbox(st).email.toLowerCase()!==val('direct').toLowerCase()))throw Error('Choose the verified sender for this store.');if(action==='send'&&!val('direct'))throw Error('Choose the verified sender first.');
  if(!p&&action==='send'&&!confirm('Send '+(type.value==='none'?'email':type.value+' PDF')+' from '+val('direct')+' to '+addr+' for '+st.name+'?'))return; if(p&&!confirm((p.existing?'Add invoice to ':'Create account and invoice for ')+p.row.customer+' · '+money(p.row.owed)+' at '+st.name+' after sending?'))return;
  }
@@ -1930,7 +1943,7 @@ window.rfComposeCompany=function(sid,to='',subject='',body='',customerId='',kind
  if(action==='send'){
  note('Sending…');const result=await rfMailRequest({action:'send',from:val('direct'),to:addr,subject:sub,body:msg,...(pdf?{pdf}:{})});
  if(!result?.accepted)throw Error('Send not confirmed. Check your mail service before retrying.');
- accepted=true;note('Email accepted for delivery.');const ev={id:result.messageId||uid(),type:'Outgoing email',date:new Date().toISOString(),status:'Accepted',to:addr,text:sub+'\n'+msg+(pdf?'\n'+pdf.name:'')};if(p){p.row.rfEvents=[ev];pending=p;finalize()}else{const links=[...accountGroups(db.payments.filter(x=>x.storeId===st.id)).values()].filter(g=>g.some(x=>String(x.email||'').toLowerCase()===addr.toLowerCase()));const anchor=type.value==='new'?null:group()[0]||(links.length===1?links[0][0]:null);if(anchor&&!rfRecordEvent(anchor,ev))note('Email accepted. History not saved. Do not resend.')}return
+ accepted=true;note('Email accepted for delivery.');const ev={id:result.messageId||uid(),type:'Outgoing email',date:new Date().toISOString(),status:'Accepted',to:addr,commissionExcluded:recipientCheck?.status==='alternate'||recipientCheck?.status==='ambiguous',recipientReview:recipientCheck?.status==='alternate'?'Alternate recipient confirmed by operator':undefined,text:sub+'\n'+msg+(pdf?'\n'+pdf.name:'')};if(p){p.row.rfEvents=[ev];pending=p;finalize()}else{const anchor=type.value==='new'?null:recipientCheck?.anchor;if(anchor&&!rfRecordEvent(anchor,ev))note('Email accepted. History not saved. Do not resend.')}return
  }
  if(action==='draft'){const box=rfMailbox(st);const url=rfDraftURL(target,addr,sub,msg,box.email,box.url);if(win)win.location.replace(url);else window.location.href=url}
  note((target==='IONOS'&&action==='draft'?'IONOS opened: use Copy message, then paste into the correct mailbox. ':action==='share'?'Check the recipient in your mail app. ':pdf?'Attach '+pdf.name+' in the draft. ':'')+'Check the From account'+(rfMailbox(st).email?' ('+rfMailbox(st).email+')':'')+' before clicking Send. If it is wrong, change the saved email account link.'+(p?' Then return here and confirm sending.':''));
