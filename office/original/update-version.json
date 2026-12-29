@@ -1,7 +1,7 @@
 {
   "format": "remitford-office-version-v1",
-  "summary": "Add per-client read-only billing API connections and field-mapped preview",
-  "updated": "2026-12-29T18:55:31.771Z",
-  "sourceHash": "dd87afc54c46ea79978794e83635f5075cef895daf1de1f66ecfcc1f93879932",
-  "previousCommit": "8eefcc742a1c783c79c8a810a27dfe714044627d"
+  "summary": "Display actual bill descriptions instead of generated email invoice codes",
+  "updated": "2026-12-29T19:48:05.856Z",
+  "sourceHash": "1eb4b97d4ec34f696a8cc73db919e04577164fc354ce60e5f6eb2c73f764c0b4",
+  "previousCommit": "e5b562018e35d4071cb4608ecb92fc8f7a6b37a0"
 }
