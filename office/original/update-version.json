@@ -1,6 +1,7 @@
 {
   "format": "remitford-office-version-v1",
-  "summary": "Update Center installed",
-  "updated": "2026-12-29",
-  "previousCommit": null
+  "summary": "Simplify shared email: paste and save the signed-in mailbox link, without Brevo",
+  "updated": "2026-12-29T18:30:42.689Z",
+  "sourceHash": "d12ec4926d1a7467aa2413b0e920f781e5b6a1235616adf9ee3f6ff5da3a8a24",
+  "previousCommit": "6e9a79f769d63d8a9dfdc816edf9fd96f625e931"
 }
